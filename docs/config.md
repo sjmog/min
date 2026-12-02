@@ -5,7 +5,7 @@ Freehand keeps everything under `~/.freehand/` (or `$FREEHAND_HOME`).
 | Path | Contents |
 |---|---|
 | `config.json` | your settings: the defaults of new sessions, and how the interface looks |
-| `auth.json` | credentials (mode 0600): the ChatGPT sign-in and API keys saved with `freehand login` |
+| `auth.json` | credentials (mode 0600): the ChatGPT sign-in and API keys saved with `min login` |
 | `AGENTS.md` | your own instructions, given to the model at the start of every session |
 | `skills/` | your skills (see [Skills](usage.md#skills)) |
 | `sessions/` | one directory per session |
@@ -40,7 +40,7 @@ replaced by defaults and never written over.
 | `stream_idle_timeout_ms` | milliseconds | `300000` | timeout waiting for response data |
 | `retry_budget_s` | seconds or `null` | `null` | optional cap on accumulated retry waits, excluding request time |
 | `gateway` | an object | none | one service for several model families: see [gateway.md](gateway.md) |
-| `mcp_servers` | `{"<name>": {...}}` | none | MCP servers, written by `freehand mcp add`: see [MCP servers](usage.md#mcp-servers) |
+| `mcp_servers` | `{"<name>": {...}}` | none | MCP servers, written by `min mcp add`: see [MCP servers](usage.md#mcp-servers) |
 
 `model`, `api_base`, `api_key_env`, `auth` and `request_extra` belong to the `provider` in the same file; a session
 started with another `--provider` does not take them.
@@ -125,7 +125,7 @@ have a numeric or named effort control. For Chat Completions, `request_extra` re
 Interactive sessions (terminal, browser and desktop) give brief progress updates by default: one short sentence
 before the first tool call, then meaningful updates at findings, changes of direction or blockers, without narrating
 internal deliberation. The extra instructions, messages and reminders use a few more tokens; turn it off in
-**Settings → General → Progress updates**. Headless runs (`freehand -p`) and runs of the bare runtime leave it off
+**Settings → General → Progress updates**. Headless runs (`min -p`) and runs of the bare runtime leave it off
 unless their config sets it.
 
 With a conversation open, choose **This conversation and new ones** or **New conversations**. A change to a working
@@ -255,9 +255,9 @@ tool description, or status-line format is changed by this setting.
 ### Credentials
 
 A key is looked up by the name in `api_key_env`: first in the environment, then among the keys saved with
-`freehand login openai`, `freehand login anthropic` or `freehand login --key-env NAME`. A saved key sits in
+`min login openai`, `min login anthropic` or `min login --key-env NAME`. A saved key sits in
 `auth.json`, which only your account can read; a key in the environment is passed on to every command the model
-runs (unless `shell_environment_policy` leaves it out). `freehand status` shows which credentials are there without showing them.
+runs (unless `shell_environment_policy` leaves it out). `min status` shows which credentials are there without showing them.
 
 ### Commands, trust and hooks
 
@@ -268,7 +268,7 @@ Freehand has no sandbox: commands run with your account's permissions. See the
 |---|---|---|---|
 | `shell_environment_policy` | object | inherit all | subprocess env policy: `inherit` (`all`/`core`/`none`), `ignore_default_excludes` (`false` scrubs `*KEY*`/`*SECRET*`/`*TOKEN*`), `exclude`, `include_only`, `set` |
 | `hooks` | `{"<event>": [...]}` | none | user-only lifecycle hooks (`on_session_start`, `pre_bash`, `post_bash`, `post_turn`); non-zero `pre_bash` blocks the command |
-| `model_catalog_url` | URL or `null` | `https://models.dev/api.json` | catalog used by `freehand models --sync` for context windows and pricing; `null` disables sync |
+| `model_catalog_url` | URL or `null` | `https://models.dev/api.json` | catalog used by `min models --sync` for context windows and pricing; `null` disables sync |
 | `projects` | `{"<path>": "trusted" \| "untrusted"}` | none | your answers to "Do you trust the files in this folder?": whether its `AGENTS.md` and project skills are loaded |
 
 See [Trust and permissions](usage.md#trust-and-permissions).
@@ -281,7 +281,7 @@ See [Trust and permissions](usage.md#trust-and-permissions).
 | `editor_mode` | `emacs`, `vim` | `emacs` | the input's keys; written by `/vim` |
 | `mouse` | `true`, `false` | `true` | `false` leaves selection and scrolling to the terminal; written by `/mouse` |
 | `show_thinking` | `titles`, `full`, `off` | `titles` | terminal only (`/thinking`); ignored by web/desktop |
-| `web_theme` | `dark`, `light`, `system` | `dark` | the colours of `freehand web` and the desktop app |
+| `web_theme` | `dark`, `light`, `system` | `dark` | the colours of `min web` and the desktop app |
 | `web_projects` | lists `added`, `hidden` | none | folders added to, and taken off, the page's projects |
 | `context_bar` | `line`, `wide`, `block` | `wide` | the shape of the context bar in the footer |
 | `notify` | `bell`, `system`, `off` | `bell` | what happens when a turn longer than 30 seconds ends |

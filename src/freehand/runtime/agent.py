@@ -160,7 +160,7 @@ PRICING: dict[str, dict[str, Any]] = {
 
 
 def cached_pricing(model: str) -> dict[str, Any] | None:
-    """Per-token pricing from models.json (populated by `freehand models --sync`), when not in PRICING."""
+    """Per-token pricing from models.json (populated by `min models --sync`), when not in PRICING."""
     try:
         data = json.loads((_auth.home() / "models.json").read_text(encoding="utf-8"))
         models = data.get("models") if isinstance(data, dict) else None
@@ -228,7 +228,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "api_base": "OpenAI-compatible Responses API base URL including the version; POST {api_base}/responses",
         "provider": "openai-responses | anthropic | openai-chat: the API, and the native format of transcript.json",
         "api_key_env": "environment variable holding the API key; unset = no key (e.g. behind a proxy)",
-        "auth": "auto | chatgpt | api_key | none: auto uses the ChatGPT sign-in (`freehand login`) when there is one, "
+        "auth": "auto | chatgpt | api_key | none: auto uses the ChatGPT sign-in (`min login`) when there is one, "
                 "otherwise the API key from api_key_env, otherwise no Authorization header",
         "stream": "stream responses as server-sent events; always on with a ChatGPT sign-in, which requires it",
         "prompt_cache_key": "send the session ID as prompt_cache_key and as the session_id header, so the provider routes "
@@ -746,7 +746,7 @@ class Agent:
         self.pre_bash_hook: Callable[[str], str | None] | None = None
         self.post_bash_hook: Callable[[str, int, float], Any] | None = None
         self.log_to_stderr = True
-        self.login_hint = "`freehand login`"          # how the person signs in again where they are (ui: /login)
+        self.login_hint = "`min login`"          # how the person signs in again where they are (ui: /login)
         try:
             self.user = getpass.getuser()
         except Exception:  # noqa: BLE001

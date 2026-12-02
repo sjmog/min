@@ -1,7 +1,7 @@
-// Freehand's desktop app: a window around `freehand web`.
+// Freehand's desktop app: a window around `min web`.
 //
 // The shell has no agent logic. It asks the bundled (or development) CLI for the browser interface's server running
-// in the background (`freehand web --background`, which starts one when there is none), and shows its page. The
+// in the background (`min web --background`, which starts one when there is none), and shows its page. The
 // server outlives the app: quitting it, or closing its window, leaves running turns running, and opening it again
 // shows them. The server ends by itself once idle. Sessions, settings and credentials are the terminal's, in
 // ~/.freehand.
@@ -31,17 +31,17 @@ function findFreehand() {
   if (process.env.FREEHAND_BIN) return process.env.FREEHAND_BIN;
   if (!app.isPackaged) {
     const local = path.join(__dirname, "..", ".venv", process.platform === "win32" ? "Scripts" : "bin",
-      process.platform === "win32" ? "freehand.exe" : "freehand");
+      process.platform === "win32" ? "min.exe" : "min");
     try { fs.accessSync(local, fs.constants.X_OK); return local; } catch { /* use the installed CLI */ }
   }
-  const bundled = path.join(process.resourcesPath || __dirname, "freehand", "freehand");
+  const bundled = path.join(process.resourcesPath || __dirname, "min", "min");
   try { fs.accessSync(bundled, fs.constants.X_OK); return bundled; } catch { /* development checkout */ }
   const chosen = readState().cli;
   if (chosen) { try { fs.accessSync(chosen, fs.constants.X_OK); return chosen; } catch { /* moved */ } }
   const dirs = [...(process.env.PATH || "").split(path.delimiter), path.join(os.homedir(), ".local", "bin"),
                 "/opt/homebrew/bin", "/usr/local/bin"];
   for (const dir of dirs) {
-    const candidate = path.join(dir, "freehand");
+    const candidate = path.join(dir, "min");
     try {
       fs.accessSync(candidate, fs.constants.X_OK);
       return candidate;
@@ -105,7 +105,7 @@ function startServer(bin) {
           throw new Error("The CLI returned an invalid local service address.");
         resolve(url.href);
       } catch {
-        reject(new Error(err.trim() || `freehand web --background exited with status ${code}`));
+        reject(new Error(err.trim() || `min web --background exited with status ${code}`));
       }
     });
   });
@@ -385,7 +385,7 @@ async function launchWithRecovery() {
       buttons: ["Retry", "Choose CLI…", "Open data folder", "Installation help", "Quit"], defaultId: 0, cancelId: 4 });
     if (answer.response === 4) { app.quit(); return; }
     if (answer.response === 1) {
-      const chosen = await dialog.showOpenDialog({ title: "Choose the freehand executable", properties: ["openFile"] });
+      const chosen = await dialog.showOpenDialog({ title: "Choose the min executable", properties: ["openFile"] });
       if (!chosen.canceled && chosen.filePaths[0]) remember({ cli: chosen.filePaths[0] });
     }
     if (answer.response === 2) await shell.openPath(process.env.FREEHAND_HOME || path.join(os.homedir(), ".freehand"));

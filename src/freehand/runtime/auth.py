@@ -50,7 +50,7 @@ class AuthError(Exception):
 
 
 class NeedLogin(AuthError):
-    """No usable credentials: the user has to run `freehand login`."""
+    """No usable credentials: the user has to run `min login`."""
 
 
 def home() -> Path:
@@ -155,7 +155,7 @@ class Store:
         return bool(acct and acct.get("refresh_token") and acct.get("plan_usage"))
 
     def api_keys(self) -> dict[str, str]:
-        """API keys saved with `freehand login <provider>`, each under the name of the environment variable it
+        """API keys saved with `min login <provider>`, each under the name of the environment variable it
         stands in for (OPENAI_API_KEY, ANTHROPIC_API_KEY, ...)."""
         try:
             keys = self.load().get("api_keys")
@@ -195,7 +195,7 @@ class Store:
         """A valid access token for the active account, refreshing it when it is near expiry (or when forced)."""
         acct = self.active()
         if not acct or not acct.get("refresh_token"):
-            raise NeedLogin("not signed in with ChatGPT; run `freehand login`")
+            raise NeedLogin("not signed in with ChatGPT; run `min login`")
         if not force_refresh and float(acct.get("expires_at") or 0) - REFRESH_MARGIN_S > time.time():
             return acct["access_token"]
         seen = acct.get("access_token")
@@ -203,7 +203,7 @@ class Store:
             data = self.load()                       # another process may have refreshed while we waited
             acct = data["accounts"].get(data["active"]) if data["active"] else None
             if not acct or not acct.get("refresh_token"):
-                raise NeedLogin("not signed in with ChatGPT; run `freehand login`")
+                raise NeedLogin("not signed in with ChatGPT; run `min login`")
             fresh = float(acct.get("expires_at") or 0) - REFRESH_MARGIN_S > time.time()
             if fresh and (not force_refresh or acct.get("access_token") != seen):
                 return acct["access_token"]
@@ -216,7 +216,7 @@ class Store:
                 if code in TERMINAL_REFRESH_ERRORS:
                     _clear_tokens(acct)
                     self.save(data)
-                    raise NeedLogin(f"the ChatGPT sign-in is no longer valid ({code}); run `freehand login`") from None
+                    raise NeedLogin(f"the ChatGPT sign-in is no longer valid ({code}); run `min login`") from None
                 raise AuthError(f"token refresh failed (HTTP {exc.code}, {code or 'no error code'})") from None
             except (urllib.error.URLError, TimeoutError, ConnectionError, ValueError) as exc:
                 raise AuthError(f"token refresh failed ({exc.__class__.__name__})") from None
@@ -369,12 +369,13 @@ def login(store: Store, *, new_account: bool = False, port: int = DEFAULT_PORT,
             "code_verifier": verifier, "redirect_uri": cb.redirect_uri, "resource": RESOURCE})
     except urllib.error.HTTPError as exc:
         code = error_code(exc.read().decode("utf-8", "replace"))
-        raise AuthError(f"code exchange failed (HTTP {exc.code}, {code or 'no error code'}); run `freehand login` again") from None
+        raise AuthError(
+            f"code exchange failed (HTTP {exc.code}, {code or 'no error code'}); run `min login` again") from None
     if not token.get("id_token"):
         raise AuthError("token response did not contain an ID token")
     claims = check_id_token(token["id_token"], issued, nonce)
     if reauth and existing.get("subject") and claims["sub"] != existing["subject"]:
-        raise AuthError("signed in as a different account; use `freehand login --new-account` to add it")
+        raise AuthError("signed in as a different account; use `min login --new-account` to add it")
     data = store.load()
     acct = data["accounts"].get(claims["sub"]) or {}
     first = not acct.get("client_id")

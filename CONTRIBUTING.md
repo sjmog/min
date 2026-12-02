@@ -53,8 +53,8 @@ src/freehand/runtime/    stdlib-only agent loop (agent.py, providers.py, auth.py
 src/freehand/cli.py      command line; ui.py the interactive session; tui.py the input area and pickers;
                          session.py sessions and first-message context; export.py the HTML export
 src/freehand/control.py  a session driven by a program; server.py and web/ the browser interface on top of it
-src/freehand/mcp.py      MCP client behind `freehand mcp`
-desktop/                 Electron shell around `freehand web`
+src/freehand/mcp.py      MCP client behind `min mcp`
+desktop/                 Electron shell around `min web`
 src/freehand/prompt.md   system prompt ({transcript_path} and {image_part} are filled in at startup)
 src/freehand/integrations/harbor.py   Harbor adapter for benchmark runs
 tests/                   offline tests against scripted fake model APIs
@@ -65,8 +65,8 @@ containers.
 
 ## Reporting bugs
 
-Use the bug template. Include the Freehand version (`freehand --version`), the operating system, the provider and
-model, and the steps to reproduce. `freehand sessions export <id>` produces a web page of a session; check it for
+Use the bug template. Include the Freehand version (`min --version`), the operating system, the provider and
+model, and the steps to reproduce. `min sessions export <id>` produces a web page of a session; check it for
 secrets before you attach it.
 
 Security problems are not reported in issues: see [SECURITY.md](SECURITY.md).

@@ -24,7 +24,7 @@ boundary around Freehand, and inside it every decision is the model's.
 - **Local files.** Credentials (the sign-in and saved API keys) are stored in `~/.freehand/auth.json` (mode 0600).
   Commands run as you, so they can read it too. Sessions in `~/.freehand/sessions/` are plain text and contain
   everything the model saw, including any secret a command printed.
-- **The browser interface is local.** `freehand web` listens on 127.0.0.1 and answers only requests that carry the
+- **The browser interface is local.** `min web` listens on 127.0.0.1 and answers only requests that carry the
   token in the address it prints. Whoever has that address while it runs can run commands as you.
 - **MCP servers are yours.** They come from your own `config.json`, never from a repository, and a call runs with
   your permissions like any other command.
@@ -33,7 +33,7 @@ boundary around Freehand, and inside it every decision is the model's.
   - in the web and desktop interfaces, public web links in replies load site favicons from Google's favicon service
     (`https://www.google.com/s2/favicons`, sent with `no-referrer`; private/internal hosts, IP addresses and major code
     hosts are never sent, and model brand icons are bundled locally);
-  - `freehand models --sync`, when you run it, reads `model_catalog_url` (default `https://models.dev/api.json`; set it
+  - `min models --sync`, when you run it, reads `model_catalog_url` (default `https://models.dev/api.json`; set it
     to `null` in `config.json` to disable);
   - installed desktop releases check GitHub Releases for updates (disabled in development builds).
 - **Safety refusals stop the turn.** When a provider's safety classifier stops a response, nothing from that response

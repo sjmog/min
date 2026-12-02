@@ -1,4 +1,4 @@
-"""MCP servers, reached from the command line: `freehand mcp tools <server>`, `freehand mcp call <server> <tool>`.
+"""MCP servers, reached from the command line: `min mcp tools <server>`, `min mcp call <server> <tool>`.
 
 Freehand gives the model one tool, bash, and that does not change here. A session whose person has set up MCP
 servers is told their names and these two commands in its first message; the model lists a server's tools when it

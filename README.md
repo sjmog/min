@@ -54,7 +54,7 @@ curl -LsSf https://raw.githubusercontent.com/microsoft/FreeHand/main/install.sh 
 
 The script installs [uv](https://docs.astral.sh/uv/) if it is missing, then Freehand with its own Python 3.12. If you
 already have uv, the same thing is `uv tool install --python 3.12 git+https://github.com/microsoft/FreeHand`.
-`freehand update` upgrades either. To work on Freehand itself, see [Development](#development).
+`min update` upgrades either. To work on Freehand itself, see [Development](#development).
 
 ## Quick start
 
@@ -68,7 +68,7 @@ already have uv, the same thing is `uv tool install --python 3.12 git+https://gi
 
 We recommend the desktop app: files, changes, Git and a terminal sit next to the conversation, and it shares its
 sessions and settings with the terminal. Signed installers are not published yet, so build it from
-source (Node 22.12 or later, and `freehand` from [Install](#install)):
+source (Node 22.12 or later, and `min` from [Install](#install)):
 
 ```bash
 git clone https://github.com/microsoft/FreeHand.git && cd FreeHand/desktop
@@ -76,18 +76,18 @@ npm install
 npm run app        # builds desktop/dist/mac-arm64/Freehand.app; `npm start` runs it without building
 ```
 
-Sign in from the app, or with `freehand login`. More in [desktop/README.md](desktop/README.md),
+Sign in from the app, or with `min login`. More in [desktop/README.md](desktop/README.md),
 [docs/web-ui.md](docs/web-ui.md) and [docs/workbench.md](docs/workbench.md).
 
 ### Terminal
 
 ```bash
-freehand login            # Continue with ChatGPT (Plus or Pro); or an API key: freehand login openai | anthropic
+min login            # Continue with ChatGPT (Plus or Pro); or an API key: min login openai | anthropic
 cd your/project
 freehand                  # interactive session in this directory
-freehand -c               # continue the last session here
-freehand -p "fix the failing test"   # headless: activity on stderr, the final summary on stdout
-freehand web              # the same sessions in a browser window
+min -c               # continue the last session here
+min -p "fix the failing test"   # headless: activity on stderr, the final summary on stdout
+min web              # the same sessions in a browser window
 ```
 
 Every command, key, slash command and setting is in [docs/usage.md](docs/usage.md) and
@@ -119,7 +119,7 @@ Before the task begins the model sees about 0.35K tokens and one tool. After eve
 context size, tokens (with the cached share), cost and elapsed time.
 
 The model-facing side stays this small on purpose. The human-facing side is complete: the desktop app (beta), a
-browser interface (`freehand web`) and a terminal interface, with streaming Markdown, interrupt, sessions and resume,
+browser interface (`min web`) and a terminal interface, with streaming Markdown, interrupt, sessions and resume,
 per-turn undo, model switching, cost and context display, and HTML export.
 
 ## Results
@@ -156,9 +156,9 @@ run the benchmarks with Freehand.
 
 | Provider | How to sign in |
 |---|---|
-| OpenAI (default) | `freehand login`, with a ChatGPT Plus or Pro plan, or `freehand login openai` with an API key |
-| Anthropic | `freehand login anthropic`, then `freehand --provider anthropic` |
-| Any OpenAI-compatible Chat Completions API | `freehand --provider openai-chat --api-base <url> --api-key-env <VAR>` |
+| OpenAI (default) | `min login`, with a ChatGPT Plus or Pro plan, or `min login openai` with an API key |
+| Anthropic | `min login anthropic`, then `min --provider anthropic` |
+| Any OpenAI-compatible Chat Completions API | `min --provider openai-chat --api-base <url> --api-key-env <VAR>` |
 | A gateway such as LiteLLM, for GPT, Claude and Gemini behind one key | [docs/gateway.md](docs/gateway.md) |
 
 `/model` switches the model, and the provider with it, in a running session.

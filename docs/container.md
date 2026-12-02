@@ -30,7 +30,7 @@ RUN pip install --no-cache-dir "$FREEHAND_SPEC"
 ENV FREEHAND_HOME=/freehand-home
 RUN mkdir -p /freehand-home /work && chmod 777 /freehand-home /work
 WORKDIR /work
-ENTRYPOINT ["freehand"]
+ENTRYPOINT ["min"]
 ```
 
 Add what your projects need to build and test (`nodejs`, `build-essential`, ...) to the `apt-get install` line, so
@@ -54,16 +54,16 @@ Use `-e ANTHROPIC_API_KEY` and `--provider anthropic` for Claude, or the variabl
 container. Sign in on your machine into a Freehand home kept only for the container, and mount that:
 
 ```bash
-FREEHAND_HOME=~/.freehand-container freehand login
+FREEHAND_HOME=~/.freehand-container min login
 docker run --rm -it -v "$PWD":/work -v ~/.freehand-container:/freehand-home freehand
 ```
 
-Keep that folder for the container only: do not point an ordinary `freehand` session on your machine at it, since
+Keep that folder for the container only: do not point an ordinary `min` session on your machine at it, since
 the container can write to its settings (hooks among them).
 
 ## Using it
 
-Everything after the image name goes to `freehand`:
+Everything after the image name goes to `min`:
 
 ```bash
 docker run --rm -it -v "$PWD":/work -v freehand-home:/freehand-home -e OPENAI_API_KEY freehand          # a session
@@ -84,5 +84,5 @@ The sessions, the folder's trust answer and `/undo` snapshots stay in the `freeh
   push. Push from your machine after reading what it did.
 - **Do not mount** your home directory, `~/.ssh`, `/var/run/docker.sock` or an SSH agent socket into the container:
   each of them hands back what the container takes away.
-- **`freehand web`** in a container listens on the container's own 127.0.0.1, which your browser cannot reach; use
+- **`min web`** in a container listens on the container's own 127.0.0.1, which your browser cannot reach; use
   the terminal interface there.

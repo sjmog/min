@@ -87,7 +87,7 @@ def test_small_terminal_setup_reaches_every_choice_and_shows_how_to_cancel(tmp_p
 
 
 def test_a_task_after_freehand_is_the_first_message(tmp_path, isolated_home):
-    # `freehand "fix the test"`, as `claude "..."` starts: the session opens and the message is sent at once.
+    # `min "fix the test"`, as `claude "..."` starts: the session opens and the message is sent at once.
     work = tmp_path / "work"
     work.mkdir()
     srv = FakeResponses([[say("on it")]])
