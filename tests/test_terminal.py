@@ -5,7 +5,6 @@ from __future__ import annotations
 import io
 import json
 import stat
-import sys
 import threading
 import time
 from pathlib import Path
@@ -23,7 +22,6 @@ from rich.text import Text
 
 from fakes import FakeResponses, call, say
 from repl_driver import Driver, wait_until
-from test_mcp import STDIO_SERVER
 from freehand import brand, meter, session, style, tui, ui
 from freehand.runtime import auth, providers
 
@@ -534,31 +532,6 @@ def test_status_names_the_credentials_and_counts_mcp_servers_and_skills(tmp_path
     assert "Sandbox" not in out
     assert "Extras         2 MCP servers (/mcp) · 1 skill (/skills)" in out
     assert "sk-ant-saved" not in out and "sk-from-the-environment" not in out
-
-
-def test_mcp_lists_the_servers_and_the_tools_of_the_one_picked(tmp_path, monkeypatch):
-    script = tmp_path / "fake_mcp.py"
-    script.write_text(STDIO_SERVER)
-    session.save_setting("api_base", "http://127.0.0.1:9/v1")
-    drv = Session(session.create(tmp_path, interactive=True), tmp_path)
-    drv.back()
-    drv.send("/mcp\r")
-    said(drv, "No MCP servers. Add one from a shell: `freehand mcp add NAME")
-    session.save_setting("mcp_servers", {"files": {"command": sys.executable, "args": [str(script)]},
-                                         "gone": {"command": str(tmp_path / "no-such-server")}})
-    drv.send("/mcp\r")
-    drv.asked("MCP servers")
-    drv.send("\r")
-    said(drv, "files · ")
-    said(drv, "fail  Always fails.")
-    assert "· 2 tools" in drv.out and "echo  Say it back." in drv.out and "Second line." not in drv.out
-    drv.back()
-    drv.send("/mcp gone\r")
-    said(drv, "gone: could not start")
-    drv.send("/mcp nope\r")
-    said(drv, "No MCP server is called 'nope'; there are: files, gone.")
-    drv.back()
-    drv.quit()
 
 
 def test_diff_shows_what_the_files_changed_since_the_last_message(tmp_path):

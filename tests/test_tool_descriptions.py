@@ -4,10 +4,19 @@ from __future__ import annotations
 import pytest
 
 from fake_providers import FakeAnthropic, FakeChat, text, tool_use
-from fakes import FakeResponses, call, say
-from test_progress_updates import agent
+from fakes import FakeResponses, call, load_runtime, make_session, say
 from freehand.control import doing
+from freehand.runtime import providers
 from freehand.runtime.agent import tool_specs
+
+
+def agent(tmp_path, srv, provider=providers.RESPONSES, **cfg):
+    h = make_session(tmp_path, srv.url, provider=provider, status_line=False, **cfg)
+    a = load_runtime(h).Agent(h)
+    a.log_to_stderr = False
+    a.start()
+    a.credentials = lambda force_refresh=False: ("test-key", "api_key")
+    return a
 
 
 def test_tool_protocol_always_requires_description_and_returns_fresh_specs():
