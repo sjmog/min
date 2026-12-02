@@ -28,8 +28,8 @@ requires-python = ">=3.10"
 dependencies = ["prompt_toolkit>=3.0.43", "rich>=13.7", "anthropic>=1.13"]
 
 [project.urls]
-Homepage = "https://github.com/microsoft/FreeHand"
-Issues = "https://github.com/microsoft/FreeHand/issues"
+Homepage = "https://sjmog.github.io/min/"
+Issues = "https://github.com/sjmog/min/issues"
 
 [project.scripts]
 min = "freehand.cli:main"

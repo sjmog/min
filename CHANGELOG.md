@@ -9,6 +9,7 @@ All notable changes to Freehand are recorded here. The format follows
 ### Changed
 - The command is now `min` (was `freehand`): `min login`, `min -c`, `min web`. The package, `FREEHAND_HOME` and
   `~/.freehand` keep their names. Re-run `install.sh` or `min update` after upgrading; the old command is removed.
+- min installs and updates from github.com/sjmog/min (`install.sh`, `min update`).
 - The terminal starts on an empty input with no model: a message says to choose one with `/model`, which lists a
   model of each service and signs in to the one picked. There is no welcome banner, and no sign-in list at the start.
 
