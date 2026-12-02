@@ -9,7 +9,6 @@ Freehand keeps everything under `~/.freehand/` (or `$FREEHAND_HOME`).
 | `AGENTS.md` | your own instructions, given to the model at the start of every session |
 | `skills/` | your skills (see [Skills](usage.md#skills)) |
 | `sessions/` | one directory per session |
-| `workspaces/` | persistent working directories for No project sessions; kept when conversations are deleted |
 | `models.json` | cached model list and context windows |
 | `history` | what you typed, for the up arrow |
 
@@ -163,9 +162,8 @@ For different models, for example:
 }
 ```
 
-The Context settings page can save only new-session defaults, or apply to the current session and new defaults.
-Changes to a running session take effect after its current turn. Terminal users can edit the defaults file for
-new sessions, or the existing session's `config.json` while it is idle; the next turn reloads it. No main prompt,
+Edit the defaults file for new sessions, or an existing session's `config.json` while it is idle; the next turn
+reloads it. No main prompt,
 tool description, or status-line format is changed by this setting.
 
 ### Credentials

@@ -202,7 +202,7 @@ CONNECTION_SETTINGS = ("provider", "gateway", "reasoning_effort", *PROVIDER_SETT
 
 
 def sync_connection(data: dict[str, Any]) -> None:
-    """Keep the active profile in step with older CLI and Advanced settings writers."""
+    """Keep the active profile in step with writers of the flat settings."""
     cid = data.get("active_connection")
     profiles = data.get("connections", {})
     if cid and isinstance(profiles, dict) and isinstance(profiles.get(cid), dict):
@@ -434,15 +434,10 @@ def create(cwd: Path, *, interactive: bool, overrides: dict[str, Any] | None = N
     # project skills out of the context, wherever the session was started from.
     config.setdefault("project_instructions", trust(cwd) is True)
     (d / "config.json").write_text(json.dumps(config, indent=1) + "\n", encoding="utf-8")
-    info = {"id": sid, "cwd": str(cwd), "project": str(cwd),
+    info = {"id": sid, "cwd": str(cwd),
             "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "interactive": interactive}
     (d / "session.json").write_text(json.dumps(info, indent=1) + "\n", encoding="utf-8")
     return d
-
-
-def project_path(info: dict[str, Any]) -> str | None:
-    """The selected folder, not the working directory; older sessions were always started in a project."""
-    return info.get("project", info.get("cwd"))
 
 
 def info(d: Path) -> dict[str, Any]:
@@ -529,8 +524,7 @@ def fork(d: Path, items: list[dict[str, Any]] | None = None, messages: list[dict
         except (FileNotFoundError, ValueError, KeyError):
             items = []
     src = info(d)
-    new = create(Path(src.get("cwd") or Path.cwd()), interactive=bool(src.get("interactive", True)),
-                 project=project_path(src) is not None)
+    new = create(Path(src.get("cwd") or Path.cwd()), interactive=bool(src.get("interactive", True)))
     for name in ("config.json", "prompt.md", "snapshots.json"):
         if (d / name).exists():
             shutil.copy2(d / name, new / name)

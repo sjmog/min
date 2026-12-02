@@ -89,7 +89,7 @@ def _known_calls(d: Path) -> dict[str, Any]:
 
 def timeline(d: Path) -> Iterator[dict[str, Any]]:
     """Entries: user, shared, assistant, reasoning, bash, apply_patch, view_image, finish, edit, interrupt, refusal,
-    changes, step, turn_end. A rewind (Esc Esc) takes back everything from the message it went back before."""
+    step, turn_end. A rewind (Esc Esc) takes back everything from the message it went back before."""
     out: list[dict[str, Any]] = []
     for e in _timeline(d):
         if e["kind"] != "rewind":
@@ -148,8 +148,6 @@ def _timeline(d: Path) -> Iterator[dict[str, Any]]:
             yield {"kind": "interrupt", "ts": ev.get("ts")}
         elif kind == "reasoning":
             yield {"kind": "reasoning", "text": str(ev.get("text", "")), "ts": ev.get("ts")}
-        elif kind == "changes":                      # the files a turn changed, as the web interface recorded them
-            yield {"kind": "changes", "files": ev.get("files") or [], "commit": ev.get("commit"), "to": ev.get("to")}
         elif kind == "rewind":
             yield {"kind": "rewind", "users": ev.get("users")}
         elif kind == "refusal":

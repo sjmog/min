@@ -39,6 +39,23 @@ def test_a_reply_without_tools_ends_the_turn_and_the_next_message_continues(tmp_
     assert json.loads((h / ".state" / "meta.json").read_text())["status"] == "idle"
 
 
+def test_a_forked_session_goes_on_from_the_conversation_and_leaves_the_original_as_it_was(tmp_path):
+    srv = FakeResponses([[say("The word is BANANA.")], [say("BANANA, still.")]])
+    try:
+        h = make_session(tmp_path, srv.url, max_turns=None)
+        original = load_runtime(h).Agent(h)
+        original.start()
+        original.submit("Remember the word BANANA.")
+        branch = session.fork(h)
+        assert session.info(branch)["title"].endswith("(branch)")
+        copy = runtime.Agent(branch)
+        copy.start()
+        assert copy.submit("Which word?") == ("replied", "BANANA, still.")
+        assert "Remember the word BANANA." in json.dumps(srv.requests[1]["input"])
+    finally:
+        srv.close()
+    assert [u["content"][0]["text"] for u in transcript(h) if u.get("role") == "user"] == ["Remember the word BANANA."]
+
 def test_a_session_open_in_two_processes_takes_up_the_others_turns_and_counts(tmp_path):
     # Two terminals (one with /resume) on one session: each turn of one is in the other's next request, is not
     # reported as the person editing the context, and neither process writes its stale counts over the other's.

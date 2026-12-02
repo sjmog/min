@@ -39,7 +39,7 @@ def identity(config: dict) -> tuple:
 
 
 def materialize(settings: dict) -> dict:
-    """Migration happens only on an explicit write; merely opening Settings changes no files."""
+    """The settings with the current connection saved as a profile, when it is not one yet."""
     data = deepcopy(settings)
     profiles = data.setdefault("connections", {})
     require(isinstance(profiles, dict) and len(profiles) <= 100, "Invalid connection profiles.")
@@ -57,7 +57,6 @@ def materialize(settings: dict) -> dict:
 
 
 def activate(data: dict, cid: str) -> None:
-    require(cid in data["connections"], "Connection not found.")
     session.sync_connection(data)
     for key in session.CONNECTION_SETTINGS:
         data.pop(key, None)
