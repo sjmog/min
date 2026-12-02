@@ -23,7 +23,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # Built from the source on GitHub; --build-arg FREEHAND_SPEC=<path or URL> picks another
-ARG FREEHAND_SPEC=git+https://github.com/microsoft/FreeHand
+ARG FREEHAND_SPEC=git+https://github.com/sjmog/min
 RUN pip install --no-cache-dir "$FREEHAND_SPEC"
 
 # Freehand's own home (sign-in, sessions, settings) lives in a volume, not in your home directory.
@@ -37,7 +37,7 @@ Add what your projects need to build and test (`nodejs`, `build-essential`, ...)
 the model does not have to install it on every run.
 
 ```bash
-docker build -t freehand .
+docker build -t min .
 ```
 
 ## Signing in
@@ -45,7 +45,7 @@ docker build -t freehand .
 **With an API key** (the simplest): pass it from your environment.
 
 ```bash
-docker run --rm -it -v "$PWD":/work -v freehand-home:/freehand-home -e OPENAI_API_KEY freehand
+docker run --rm -it -v "$PWD":/work -v freehand-home:/freehand-home -e OPENAI_API_KEY min
 ```
 
 Use `-e ANTHROPIC_API_KEY` and `--provider anthropic` for Claude, or the variable your gateway uses.
@@ -55,7 +55,7 @@ container. Sign in on your machine into a Freehand home kept only for the contai
 
 ```bash
 FREEHAND_HOME=~/.freehand-container min login
-docker run --rm -it -v "$PWD":/work -v ~/.freehand-container:/freehand-home freehand
+docker run --rm -it -v "$PWD":/work -v ~/.freehand-container:/freehand-home min
 ```
 
 Keep that folder for the container only: do not point an ordinary `min` session on your machine at it, since
@@ -66,9 +66,9 @@ the container can write to its settings (hooks among them).
 Everything after the image name goes to `min`:
 
 ```bash
-docker run --rm -it -v "$PWD":/work -v freehand-home:/freehand-home -e OPENAI_API_KEY freehand          # a session
-docker run --rm -it -v "$PWD":/work -v freehand-home:/freehand-home -e OPENAI_API_KEY freehand -c       # continue it
-docker run --rm -v "$PWD":/work -v freehand-home:/freehand-home -e OPENAI_API_KEY freehand -p "fix the failing test"
+docker run --rm -it -v "$PWD":/work -v freehand-home:/freehand-home -e OPENAI_API_KEY min          # a session
+docker run --rm -it -v "$PWD":/work -v freehand-home:/freehand-home -e OPENAI_API_KEY min -c       # continue it
+docker run --rm -v "$PWD":/work -v freehand-home:/freehand-home -e OPENAI_API_KEY min -p "fix the failing test"
 ```
 
 The sessions, the folder's trust answer and `/undo` snapshots stay in the `freehand-home` volume between runs.
