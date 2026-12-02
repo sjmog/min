@@ -537,7 +537,8 @@ def run_interactive(cwd: Path, args: argparse.Namespace, overrides: dict[str, An
     if d is None:
         if session.trust(cwd) is None and ask_trust(cwd) is None:
             return 0
-        d = session.create(cwd, interactive=True, overrides=overrides)
+        # naming a provider chooses its default model; otherwise /model chooses one
+        d = session.create(cwd, interactive=True, overrides=overrides, default_model="provider" in overrides)
     app = ui.Interactive(d, cwd, first=getattr(args, "first", None), overrides=overrides)
     if resumed:
         bound = [k for k in ("provider", "api_base", "api_key_env") if k in overrides]

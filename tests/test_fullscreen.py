@@ -16,6 +16,7 @@ def started(tmp_path, isolated_home):
     work.mkdir()
     srv = FakeResponses([[say("hello " * 60)]])
     session.save_setting("api_base", srv.url)
+    session.save_setting("model", "gpt-6.1-sol")                    # chosen in an earlier session with /model
     session.set_trust(work, True)
     term = Pty([], work, environment(tmp_path, isolated_home, OPENAI_API_KEY="sk-test"))
     try:
@@ -94,6 +95,7 @@ def test_a_task_after_freehand_is_the_first_message(tmp_path, isolated_home):
     work.mkdir()
     srv = FakeResponses([[say("on it")]])
     session.save_setting("api_base", srv.url)
+    session.save_setting("model", "gpt-6.1-sol")                    # chosen in an earlier session with /model
     session.set_trust(work, True)
     term = Pty(["--effort", "low", "fix the failing test"], work,
                environment(tmp_path, isolated_home, OPENAI_API_KEY="sk-test"))

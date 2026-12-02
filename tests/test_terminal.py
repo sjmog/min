@@ -97,6 +97,35 @@ def test_the_context_bar_is_one_calm_colour():
         assert {c.fg for c in half[:12]} == {p["accent"].lower()} and {c.fg for c in half[12:24]} == {p["rule"]}
 
 
+def test_a_first_start_is_an_empty_input_and_the_model_picked_is_signed_in_to(tmp_path, isolated_home, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    first = session.create(tmp_path, interactive=True, default_model=False)
+    task = ui.Interactive(first, tmp_path, first="fix the test", pt_output=DummyOutput())
+    assert task.first is None and task.prefill == "fix the test"  # `min "fix the test"` waits in the input
+    drv = Session(first, tmp_path)
+    drv.back()                                                    # no welcome and no sign-in list: just the input
+    assert drv.out.strip() == "" and drv.app.footer_parts()[0] == ""
+    drv.send("hello\r")
+    said(drv, "Choose a model with /model")
+    assert drv.app.turns_started == 0
+    drv.send("/model\r")
+    drv.asked("Model")
+    drv.send("\x1b")                                              # not now: nothing changes
+    drv.back()
+    assert "Model:" not in drv.out
+    drv.send("/model\r")
+    drv.asked("Model")
+    drv.send("\x1b[B\x1b[B\r")                                    # claude-opus-5-5 · Anthropic API key
+    drv.asked("Anthropic API key")
+    drv.send("sk-ant-never-shown\r")
+    drv.back()
+    cfg = drv.app.agent.cfg
+    assert (cfg["provider"], cfg["model"]) == ("anthropic", "claude-opus-5-5")
+    assert session.credentials_problem(cfg) is None and "sk-ant-never-shown" not in drv.out
+    assert session.new_config(tmp_path, interactive=True, default_model=False)["model"] == "claude-opus-5-5"
+    drv.quit()
+
+
 # ---- what a turn leaves on screen -------------------------------------------------------------------------------- #
 def renderer(width=100, **kw):
     buf = io.StringIO()
