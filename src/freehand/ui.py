@@ -38,7 +38,7 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
-from freehand import __version__, brand, cli, export, hooks, inputs, meter, session, style, tui, usercommands
+from freehand import __version__, cli, export, hooks, inputs, meter, session, style, tui, usercommands
 from freehand.runtime import auth, providers
 from freehand.runtime.agent import Agent, Cancelled, SessionBusy, image_mime, image_part, plan_signs
 from freehand.snapshots import SnapshotError, Snapshots
@@ -1232,11 +1232,7 @@ class Interactive:
         self._last_snap: threading.Event | None = None    # latest background snapshot, awaited by undo/rewind/diff
         self.asking: str | None = None                    # the question on screen in place of the input, by its title
         self.open(session_dir)
-        self.setup_due = session.credentials_problem(self.agent.cfg) is not None   # the sign-in is offered once
-        # `min "task"`: sent at once, or waiting in the input while the person signs in first
-        self.first = None if self.setup_due else first
-        if first and self.setup_due:
-            self.prefill = first
+        self.first = first
 
     def open(self, session_dir: Path) -> None:
         self.dir = session_dir
@@ -1457,41 +1453,14 @@ class Interactive:
         area.bar_kind = kind if kind in meter.KINDS else "wide"
         return area
 
-    def banner(self) -> None:
-        """The welcome at the top of a clean page, then the resumed conversation if there is one."""
-        if self.log is not None:
-            pass                                   # the full screen starts empty
-        elif self.c.is_terminal:
-            # start on a clean page: clear the screen and the scrollback, so the shell
-            # commands that came before are gone and the welcome sits at the top
+    def start_page(self) -> None:
+        """A clean page, then the resumed conversation if there is one."""
+        if self.log is None and self.c.is_terminal:
+            # the screen and the scrollback are cleared, so the shell commands that came before are gone
             self.c.file.write("\x1b[2J\x1b[3J\x1b[H")
             self.c.file.flush()
-        else:
-            self.c.print()
-        self.print_banner(self.c)
-        self.renderer.printed, self.renderer.last_kind = True, "banner"
         if self.resumed and self.agent.items:
             self.replay()
-
-    def print_banner(self, c: Console) -> None:
-        """The logo's f with the name and the slogan beside it, then what this session is: the model and the
-        sign-in, and the folder. Where the row is too short the sign-in goes first, then the provider: the model is
-        what a glance is for. A long folder keeps its end, which is what tells it apart."""
-        cfg, plan = self.agent.cfg, plan_text(self.agent).split(" · Manage")[0].removeprefix("Using ")
-        provider = str(cfg.get("provider") or "openai-responses")
-        drawn = not c.options.ascii_only and c.width >= brand.WIDTH + 24      # the f needs braille, and some room
-        room = c.width - (brand.WIDTH + 5 if drawn else 2) - 1
-        parts = [str(cfg.get("model")), str(cfg.get("reasoning_effort"))]
-        extra = ([provider] if provider != "openai-responses" else []) + [plan]
-        while extra and tui.get_cwidth(" · ".join(parts + extra)) > room:
-            extra.pop()
-        about = Text(" · ".join(parts + extra), style="dim")
-        where = short_path(self.cwd)
-        if tui.get_cwidth(where) > room:
-            where = "…" + tui.cells(where, tui.get_cwidth(where) - room + 1, tui.get_cwidth(where))
-        lines = [about, Text(where, style="dim")]
-        for row in brand.banner(self.renderer.p, __version__, lines, drawn=drawn):
-            c.print(row, overflow="ellipsis", no_wrap=True)
 
     def replay(self, resumed: bool = True, every: bool = False) -> None:
         """The conversation so far, drawn as it looked live: each turn closed by its receipt ("Worked for …", as
@@ -1545,7 +1514,7 @@ class Interactive:
         if self.log is not None:
             sys.stdout.write("\x1b[?1049h")    # the alternate screen, left once at the end
             sys.stdout.flush()
-        self.banner()
+        self.start_page()
         self.refresh_models_later()
         warm_models(self.agent.cfg)                  # /model and Alt-P then open at once
         self.prompt = self.make_prompt()
@@ -1587,10 +1556,6 @@ class Interactive:
         # inline, output from the working thread appears above the input; on the full screen it goes to the log
         with patch_stdout(raw=True) if self.log is None else contextlib.nullcontext():
             while True:
-                if self.setup_due:                      # nothing to sign a request with: offer the ways to get it
-                    self.setup_due = False
-                    self.login()
-                    continue
                 prefill, self.prefill = self.prefill, ""
                 try:
                     self.prompt.commands = self.menu_commands()
@@ -2083,9 +2048,6 @@ class Interactive:
         self.logc.clear()
         r = self.renderer
         r.printed, r.in_turn, r.in_reply, r.group, r.last_kind = False, False, False, None, None
-        self.c.print()
-        self.print_banner(self.c)
-        r.printed, r.last_kind = True, "banner"
         if self.agent.items:
             self.replay(resumed=False, every=every)
 
@@ -2662,8 +2624,8 @@ class Interactive:
         self.pastes.clear()
 
     def start_over(self) -> None:
-        """Another session on the screen (/new, /resume, /fork): the last one's conversation goes; this one's welcome
-        and, when it has one, its conversation. Inline (no full screen) the terminal keeps what it printed, so a
+        """Another session on the screen (/new, /resume, /fork): the last one's conversation goes and this one's,
+        when it has one, is drawn. Inline (no full screen) the terminal keeps what it printed, so a
         rule sets the new one apart."""
         r = self.renderer
         r.close_line()
@@ -2678,8 +2640,6 @@ class Interactive:
         else:
             self.c.print()
             self.c.print(Text("─" * max(self.c.width - 1, 10), style="rule"))
-        self.print_banner(self.c)
-        r.printed, r.last_kind = True, "banner"
         if self.resumed and self.agent.items:
             self.replay()
 
