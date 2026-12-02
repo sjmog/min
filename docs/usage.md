@@ -28,10 +28,11 @@ min update           # upgrade with whichever tool installed Freehand
 ```
 
 Without a ChatGPT sign-in, the OpenAI API key is used: `OPENAI_API_KEY`, or the one saved with
-`min login openai`. With nothing to sign in with, an interactive session starts on an empty input; a message sent
-then opens the choices (continue with ChatGPT, paste an OpenAI or an Anthropic API key, or how to set up a gateway or
-a local server) and waits in the input until one is there; a pasted key is typed unseen and kept in
-`~/.freehand/auth.json` only. `/login` brings the same list back at any time.
+`min login openai`. An interactive session starts on an empty input with no model: a message asks for one to be
+chosen with `/model`. Before any sign-in, `/model` lists a model of each service and signs in to the one picked
+(continue with ChatGPT, or paste the service's API key); the model is then used and saved for new sessions. A pasted
+key is typed unseen and kept in `~/.freehand/auth.json` only. `/login` lists the ways to sign in at any time,
+including a gateway or a local server.
 
 ## Providers
 

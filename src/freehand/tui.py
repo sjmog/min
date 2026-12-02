@@ -1352,7 +1352,8 @@ class InputArea:
             for text in (cost if with_cost else []) + (box if with_box else []):
                 right.append(("class:dim", ("   " if right else "") + text))
             right.append(("", "  "))
-            left: Fragments = [("class:dim", "  " + model)] + ([("", "   ")] + hint if with_hint else [])
+            gap = "   " if model else ""
+            left: Fragments = [("class:dim", "  " + model)] + ([("", gap)] + hint if with_hint else [])
             return left, right, n, label
 
         for bar, with_cost, with_hint, with_box in ((True, True, True, True), (False, True, True, True),

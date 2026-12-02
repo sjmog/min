@@ -210,7 +210,7 @@ def footer_parts(agent: Agent) -> tuple[str, str]:
     after = []
     if cost_text(agent, long=False) and m.get("cost_usd", 0) >= 0.01:
         after.append(cost_text(agent, long=False))
-    return f"{cfg.get('model')} · {cfg.get('reasoning_effort')}", " · ".join(after)
+    return f"{cfg['model']} · {cfg.get('reasoning_effort')}" if cfg.get("model") else "", " · ".join(after)
 
 
 def key_text(env: str) -> str:
@@ -1232,7 +1232,9 @@ class Interactive:
         self._last_snap: threading.Event | None = None    # latest background snapshot, awaited by undo/rewind/diff
         self.asking: str | None = None                    # the question on screen in place of the input, by its title
         self.open(session_dir)
-        self.first = first
+        # `min "task"`: sent at once, or waiting in the input until a model is chosen
+        self.first = first if self.agent.cfg.get("model") else None
+        self.prefill = "" if self.first else first or ""
 
     def open(self, session_dir: Path) -> None:
         self.dir = session_dir
@@ -1649,6 +1651,9 @@ class Interactive:
             meant = f" Did you mean {near[0]}?" if near else ""
             self.say(f"No command {cmd}.{meant} /help lists them; a space first sends it to the model.", "warn")
             self.prefill = stripped                   # to correct: a guess put there, Enter would run it (/quit)
+            return None
+        if not self.agent.cfg.get("model"):
+            self.say("Choose a model with /model")      # ↑ brings the message back once one is chosen
             return None
         if not self.busy and session.credentials_problem(self.agent.cfg):
             self.prefill = text                       # the message waits in the input while the person signs in
@@ -2170,9 +2175,11 @@ class Interactive:
         elif cmd == "/help":
             self.help()
         elif cmd == "/model":
-            if not arg:
+            if not arg and session.credentials_problem(self.agent.cfg):
+                arg = self.sign_in_for_model()
+            elif not arg:
                 models = self.models()
-                current = str(self.agent.cfg["model"])
+                current = str(self.agent.cfg.get("model"))
                 if models:
                     rows = [(m, "current" if m == current else "") for m in models]
                     pick = self.select("Model", rows, initial=models.index(current) if current in models else 0,
@@ -2218,7 +2225,8 @@ class Interactive:
                     self.set_session_config(key, value)
                 self.renderer.server = urlparse_host(self.agent.cfg.get("api_base"))
                 self.set_session_config("context_window", self.agent.cfg["context_window"])
-            self.say(f"Model: {self.agent.cfg['model']}")
+            if self.agent.cfg.get("model"):
+                self.say(f"Model: {self.agent.cfg['model']}")
         elif cmd == "/effort":
             if not arg:
                 current = str(self.agent.cfg.get("reasoning_effort"))
@@ -2304,7 +2312,8 @@ class Interactive:
                 grid.add_row(s["name"], s["description"])
             self.renderer.info(grid if found else Text("No skills: `min skills` says where they go.", style="dim"))
         elif cmd == "/new":
-            self.open(session.create(self.cwd, interactive=True, overrides={**self.overrides, **self.permissions()}))
+            self.open(session.create(self.cwd, interactive=True, overrides={**self.overrides, **self.permissions()},
+                                     default_model="provider" in self.overrides))
             self.forget_inputs()
             self.start_over()
             self.say(f"New session {self.dir.name}", "dim")
@@ -2383,6 +2392,21 @@ class Interactive:
         if missing and not ready:
             self.say("Nothing to sign requests with yet: /login brings the choices back.", "warn")
         return ready
+
+    def sign_in_for_model(self) -> str:
+        """Before a sign-in /model offers a model of each service: the one picked is signed in to, and returned."""
+        rows = [(session.DEFAULT_MODEL, "your ChatGPT plan · opens the browser")] + [
+            (s.get("model") or session.DEFAULT_MODELS[s["provider"]], f"{s['label']} API key")
+            for s in session.SERVICES.values()]
+        pick = self.select("Model", rows,
+                           subtitle="You sign in to its service next; /model lists all of its models after.")
+        if pick is None:
+            return ""
+        if pick == 0:
+            self.login_chatgpt()
+        else:
+            self.login_key(list(session.SERVICES)[pick - 1], default=True)
+        return rows[pick][0] if self.adopt_credentials() else ""
 
     def login_chatgpt(self) -> None:
         store = auth.Store()
