@@ -7,7 +7,7 @@ min login            # Continue with ChatGPT: requests count toward your ChatGPT
 min login anthropic  # or save an API key instead (also: login openai); it is asked for, never an argument
 min status           # which credentials are there
 cd your/project
-freehand                  # interactive session in this directory
+min                  # interactive session in this directory
 min -c               # continue the last session here (--resume to pick one)
 min -p "fix the failing test"   # headless: activity on stderr, the final summary on stdout
 min -p "..." --json  # headless with one JSON event per line on stdout

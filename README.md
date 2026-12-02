@@ -56,7 +56,7 @@ yourself.
 Give a frontier model a shell, its own memory and a meter, and let it decide everything else. The model gets a runtime
 description of about 200 words and one tool, `bash`, whose timeout it sets. It manages its own context by editing its
 transcript (`transcript.json`), and after every turn it sees its context size, tokens, cost and elapsed time. There is
-no plan mode, todo tool, sub-agent tool, automatic compaction or approval prompt.
+no plan mode, todo tool, sub-agent tool or approval prompt, and automatic compaction is off unless you turn it on.
 
 ## Docs
 
