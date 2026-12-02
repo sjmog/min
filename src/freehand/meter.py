@@ -167,21 +167,9 @@ class Slam:
         return max(0.0, self.b + 2.6 * math.exp(-t / 5) * math.sin(t * 0.8))
 
 
-def ramp(stops: list[str], t: float) -> str:
-    """The colour at t (0..1) along *stops*, which are spread evenly."""
-    t = max(0.0, min(1.0, t)) * (len(stops) - 1)
-    i = min(int(t), len(stops) - 2)
-    return blend(stops[i], stops[i + 1], t - i)
-
-
-def spectrum(p: dict[str, str]) -> list[str]:
-    """The logo's spectrum in this palette, from the ribbon's left tip to its right one (drawn in brand.mark only)."""
-    return [p[f"s{i}"] for i in range(1, 9)]
-
-
 def gradient(p: dict[str, str], k: int, n: int) -> str:
-    """The fill of cell k of an n-cell bar: the accent, the same in every cell. The logo's spectrum is kept for the
-    mark in the welcome; a bar that is on screen all day stays one calm colour."""
+    """The fill of cell k of an n-cell bar: the accent, the same in every cell; a bar that is on screen all day stays
+    one calm colour."""
     return p["accent"].lower()                            # as blend() writes colours, which is what cells hold
 
 
