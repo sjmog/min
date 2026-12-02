@@ -40,18 +40,18 @@ def test_a_reply_without_tools_ends_the_turn_and_the_next_message_continues(tmp_
 
 
 def test_a_session_open_in_two_processes_takes_up_the_others_turns_and_counts(tmp_path):
-    # The terminal (/resume) and the browser on one session: each turn of one is in the other's next request, is not
+    # Two terminals (one with /resume) on one session: each turn of one is in the other's next request, is not
     # reported as the person editing the context, and neither process writes its stale counts over the other's.
     srv = FakeResponses([[say("Hi.")], [say("noted")], [say("BANANA")], [say("again")]])
     try:
         h = make_session(tmp_path, srv.url, max_turns=None)
         mod = load_runtime(h)
-        web, term = mod.Agent(h), mod.Agent(h)
-        web.start()
-        web.submit("hello")
+        other, term = mod.Agent(h), mod.Agent(h)
+        other.start()
+        other.submit("hello")
         term.start()
         term.submit("Remember the word BANANA.")
-        assert web.submit("Which word?") == ("replied", "BANANA")
+        assert other.submit("Which word?") == ("replied", "BANANA")
         assert term.submit("And now?") == ("replied", "again")
     finally:
         srv.close()
@@ -171,13 +171,7 @@ def test_interactive_session_layout_and_user_settings(tmp_path):
     cfg = json.loads((d / "config.json").read_text())
     assert cfg["workdir"] == str(tmp_path) and cfg["model"] == "gpt-6.1-sol" and cfg["reasoning_effort"] == "medium"
     assert cfg["max_turns"] is None and cfg["reasoning_summary"] == "auto"
-    # The terminal interface and headless runs get the paper's prompt; only web and desktop sessions, which render
-    # Markdown images, are told how to show one.
-    assert "## Displaying images" not in session.PROMPT.read_text()
     assert (d / "prompt.md").read_text() == session.PROMPT.read_text() + session.INTERACTIVE_NOTE
-    web = session.create(tmp_path, interactive=True, web=True)
-    assert (web / "prompt.md").read_text() == (session.PROMPT.read_text() + session.DISPLAY_NOTE
-                                               + session.INTERACTIVE_NOTE)
     headless = session.create(tmp_path, interactive=False)
     assert (headless / "prompt.md").read_text() == session.PROMPT.read_text()
     assert "max_turns" not in json.loads((headless / "config.json").read_text())

@@ -10,7 +10,7 @@ dynamic = ["version"]
 description = "An agent harness that leaves the decisions to the model, including what stays in its context."
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+license-files = ["LICENSE"]
 authors = [{ name = "Microsoft Corporation" }]
 keywords = ["agent", "coding-agent", "llm", "cli", "chatgpt", "openai", "anthropic", "claude"]
 classifiers = [
@@ -44,7 +44,7 @@ version = { attr = "freehand.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-freehand = ["prompt.md", "model-icons.json", "model-icons.LICENSE", "runtime/*.sh", "web/*"]
+freehand = ["prompt.md", "runtime/*.sh"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "tests"]
