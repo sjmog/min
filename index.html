@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>min</title>
+  <meta name="description" content="min is a minimal coding agent for the terminal on macOS and Linux, built on Freehand.">
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #111114;
+      --surface: #18181d;
+      --border: #282832;
+      --fg: #d8d8de;
+      --muted: #9898a6;
+      --accent: #A48BFF;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8f8fa;
+        --surface: #efeff4;
+        --border: #d8d8e2;
+        --fg: #1c1c22;
+        --muted: #585866;
+        --accent: #5b3fd6;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0 auto;
+      max-width: 72ch;
+      padding: clamp(2.5rem, 8vh, 5.5rem) 1.25rem 3rem;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 1rem;
+      line-height: 1.7;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    h1 {
+      margin: 0 0 2rem;
+      font-size: 1.5rem;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .prompt {
+      color: var(--accent);
+      user-select: none;
+    }
+
+    .install {
+      margin: 0 0 2.25rem;
+    }
+
+    pre {
+      margin: 0 0 0.65rem;
+      padding: 0.7rem 0.95rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    code {
+      font-family: inherit;
+    }
+
+    .hint {
+      margin: 0.9rem 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .hint code {
+      color: var(--fg);
+    }
+
+    p {
+      margin: 0;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-thickness: 1px;
+    }
+
+    a:hover,
+    a:focus-visible {
+      text-decoration-thickness: 2px;
+    }
+
+    a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-radius: 2px;
+    }
+
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1><span class="prompt" aria-hidden="true">$ </span>min</h1>
+  </header>
+
+  <main>
+    <section class="install" aria-label="Installation">
+      <pre><code>curl -LsSf https://raw.githubusercontent.com/sjmog/min/main/install.sh | sh</code></pre>
+      <pre><code>cd your/project &amp;&amp; min</code></pre>
+      <p class="hint">Type a message, then <code>/model</code> to choose a model and sign in.</p>
+    </section>
+
+    <p>min is a minimal coding agent for the terminal on macOS and Linux. The model gets a runtime description of about 200 words and exactly one tool: bash. It manages its own context by editing its transcript, with no plan mode, no todo tool, no sub-agents, and no approval prompts; the decisions are left to the model. It opens on an empty input and works with ChatGPT or an API key for OpenAI, Anthropic, OpenRouter, Gemini, DeepSeek, and others. There is no sandbox: the model's commands run with your permissions.</p>
+  </main>
+
+  <footer>
+    <a href="https://github.com/sjmog/min">source on GitHub</a> &middot; <a href="https://github.com/microsoft/FreeHand">built on Freehand</a>
+  </footer>
+</body>
+</html>
