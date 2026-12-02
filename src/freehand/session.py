@@ -50,7 +50,7 @@ PROVIDER_SETTINGS = ("model", "api_base", "auth", "api_key_env", "request_extra"
                      "max_output_tokens", "model_options")
 PROJECT_FILES = ("AGENTS.md", "CLAUDE.md")     # per directory, the first that exists
 # Context windows reported by GET /v1/models on the ChatGPT plan, 2026-10-11; the cache in models.json is preferred.
-# Built-in service presets for `freehand login <service>` (label, provider, api_key_env, api_base, default_model).
+# Built-in service presets for `min login <service>` (label, provider, api_key_env, api_base, default_model).
 SERVICES: dict[str, dict[str, Any]] = {
     "openai": {"label": "OpenAI", "provider": providers.RESPONSES, "api_key_env": "OPENAI_API_KEY"},
     "anthropic": {"label": "Anthropic", "provider": providers.ANTHROPIC, "api_key_env": "ANTHROPIC_API_KEY"},
@@ -287,14 +287,14 @@ def credentials_problem(cfg: dict[str, Any]) -> str | None:
     if mode in ("auto", "api_key") and providers.api_key(env):
         return None
     if name == providers.ANTHROPIC:
-        return (f"No Anthropic API key. Save one with `freehand login anthropic`, or set {env}.\n"
+        return (f"No Anthropic API key. Save one with `min login anthropic`, or set {env}.\n"
                 "(Claude subscriptions cannot be used; Claude models need an API key.)")
     if mode == "chatgpt":
-        return "Not signed in with ChatGPT. Run `freehand login`."
+        return "Not signed in with ChatGPT. Run `min login`."
     return ("Not signed in. One of these sets Freehand up:\n"
-            "  freehand login             sign in with ChatGPT (uses your Plus or Pro plan)\n"
-            f"  freehand login openai      save an OpenAI API key (or set {env})\n"
-            "  freehand login anthropic   save an Anthropic API key and use Claude models")
+            "  min login             sign in with ChatGPT (uses your Plus or Pro plan)\n"
+            f"  min login openai      save an OpenAI API key (or set {env})\n"
+            "  min login anthropic   save an Anthropic API key and use Claude models")
 
 
 def models_cache() -> dict[str, Any]:
@@ -901,12 +901,12 @@ def context_block(cwd: Path, max_chars: int = 40000, project: bool = True) -> st
 
 
 def own_command() -> str:
-    """How a command the model runs reaches this Freehand: `freehand` when that name on PATH is this installation,
+    """How a command the model runs reaches this Freehand: `min` when that name on PATH is this installation,
     else this interpreter (a source checkout, or a PATH without the installation's directory)."""
     import shlex
     import shutil
     import sys
-    found = shutil.which("freehand")
+    found = shutil.which("min")
     if found and Path(found).resolve().parent == Path(sys.executable).parent:
-        return "freehand"
+        return "min"
     return f"{shlex.quote(sys.executable)} -m freehand"

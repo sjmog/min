@@ -38,7 +38,7 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
-from freehand import __version__, brand, cli, export, hooks, inputs, meter, session, style, tui, usercommands
+from freehand import __version__, cli, export, hooks, inputs, meter, session, style, tui, usercommands
 from freehand.runtime import auth, providers
 from freehand.runtime.agent import Agent, Cancelled, SessionBusy, image_mime, image_part, plan_signs
 from freehand.snapshots import SnapshotError, Snapshots
@@ -230,7 +230,7 @@ def plan_text(agent: Agent) -> str:
     via = f" via {urlparse_host(base)}" if base and own and base != own else ""
     if provider == "anthropic":
         key = key_text(env)
-        return f"Anthropic API{via} · {key}" if key else "Anthropic API · no key: freehand login anthropic"
+        return f"Anthropic API{via} · {key}" if key else "Anthropic API · no key: min login anthropic"
     if provider == "openai-chat":
         return f"{agent.cfg.get('api_base') or 'set api_base'} · {key_text(env) or 'no API key'}"
     kind = agent.meta.get("auth") or ""
@@ -1232,11 +1232,7 @@ class Interactive:
         self._last_snap: threading.Event | None = None    # latest background snapshot, awaited by undo/rewind/diff
         self.asking: str | None = None                    # the question on screen in place of the input, by its title
         self.open(session_dir)
-        self.setup_due = session.credentials_problem(self.agent.cfg) is not None   # the sign-in is offered once
-        # `freehand "task"`: sent at once, or waiting in the input while the person signs in first
-        self.first = None if self.setup_due else first
-        if first and self.setup_due:
-            self.prefill = first
+        self.first = first
 
     def open(self, session_dir: Path) -> None:
         self.dir = session_dir
@@ -1457,41 +1453,14 @@ class Interactive:
         area.bar_kind = kind if kind in meter.KINDS else "wide"
         return area
 
-    def banner(self) -> None:
-        """The welcome at the top of a clean page, then the resumed conversation if there is one."""
-        if self.log is not None:
-            pass                                   # the full screen starts empty
-        elif self.c.is_terminal:
-            # start on a clean page: clear the screen and the scrollback, so the shell
-            # commands that came before are gone and the welcome sits at the top
+    def start_page(self) -> None:
+        """A clean page, then the resumed conversation if there is one."""
+        if self.log is None and self.c.is_terminal:
+            # the screen and the scrollback are cleared, so the shell commands that came before are gone
             self.c.file.write("\x1b[2J\x1b[3J\x1b[H")
             self.c.file.flush()
-        else:
-            self.c.print()
-        self.print_banner(self.c)
-        self.renderer.printed, self.renderer.last_kind = True, "banner"
         if self.resumed and self.agent.items:
             self.replay()
-
-    def print_banner(self, c: Console) -> None:
-        """The logo's f with the name and the slogan beside it, then what this session is: the model and the
-        sign-in, and the folder. Where the row is too short the sign-in goes first, then the provider: the model is
-        what a glance is for. A long folder keeps its end, which is what tells it apart."""
-        cfg, plan = self.agent.cfg, plan_text(self.agent).split(" · Manage")[0].removeprefix("Using ")
-        provider = str(cfg.get("provider") or "openai-responses")
-        drawn = not c.options.ascii_only and c.width >= brand.WIDTH + 24      # the f needs braille, and some room
-        room = c.width - (brand.WIDTH + 5 if drawn else 2) - 1
-        parts = [str(cfg.get("model")), str(cfg.get("reasoning_effort"))]
-        extra = ([provider] if provider != "openai-responses" else []) + [plan]
-        while extra and tui.get_cwidth(" · ".join(parts + extra)) > room:
-            extra.pop()
-        about = Text(" · ".join(parts + extra), style="dim")
-        where = short_path(self.cwd)
-        if tui.get_cwidth(where) > room:
-            where = "…" + tui.cells(where, tui.get_cwidth(where) - room + 1, tui.get_cwidth(where))
-        lines = [about, Text(where, style="dim")]
-        for row in brand.banner(self.renderer.p, __version__, lines, drawn=drawn):
-            c.print(row, overflow="ellipsis", no_wrap=True)
 
     def replay(self, resumed: bool = True, every: bool = False) -> None:
         """The conversation so far, drawn as it looked live: each turn closed by its receipt ("Worked for …", as
@@ -1545,7 +1514,7 @@ class Interactive:
         if self.log is not None:
             sys.stdout.write("\x1b[?1049h")    # the alternate screen, left once at the end
             sys.stdout.flush()
-        self.banner()
+        self.start_page()
         self.refresh_models_later()
         warm_models(self.agent.cfg)                  # /model and Alt-P then open at once
         self.prompt = self.make_prompt()
@@ -1570,7 +1539,7 @@ class Interactive:
         used = [f"{kfmt(m['input_tokens'])} in · {kfmt(m['output_tokens'])} out"] if m.get("input_tokens") else []
         cost = cost_text(self.agent, long=False)
         return " · ".join(["Session saved", *used, *([cost] if cost else []),
-                           f"freehand -c resumes it here (or --resume {self.dir.name})"])
+                           f"min -c resumes it here (or --resume {self.dir.name})"])
 
     def follow_output(self) -> None:
         """With ctrl+o open, the running command's whole output grows in the log as it comes."""
@@ -1587,10 +1556,6 @@ class Interactive:
         # inline, output from the working thread appears above the input; on the full screen it goes to the log
         with patch_stdout(raw=True) if self.log is None else contextlib.nullcontext():
             while True:
-                if self.setup_due:                      # nothing to sign a request with: offer the ways to get it
-                    self.setup_due = False
-                    self.login()
-                    continue
                 prefill, self.prefill = self.prefill, ""
                 try:
                     self.prompt.commands = self.menu_commands()
@@ -1626,7 +1591,7 @@ class Interactive:
             self.wait_stage(cut=True)
             self.release()
         if self.log is None:
-            self.renderer.notice("Session saved · freehand -c resumes it here")
+            self.renderer.notice("Session saved · min -c resumes it here")
         return 0
 
     def compose(self, text: str) -> tuple[str, list[tuple[str, bytes]], list[str], list[str]]:
@@ -2083,9 +2048,6 @@ class Interactive:
         self.logc.clear()
         r = self.renderer
         r.printed, r.in_turn, r.in_reply, r.group, r.last_kind = False, False, False, None, None
-        self.c.print()
-        self.print_banner(self.c)
-        r.printed, r.last_kind = True, "banner"
         if self.agent.items:
             self.replay(resumed=False, every=every)
 
@@ -2340,7 +2302,7 @@ class Interactive:
             grid.add_column(style="dim")
             for s in found:
                 grid.add_row(s["name"], s["description"])
-            self.renderer.info(grid if found else Text("No skills: `freehand skills` says where they go.", style="dim"))
+            self.renderer.info(grid if found else Text("No skills: `min skills` says where they go.", style="dim"))
         elif cmd == "/new":
             self.open(session.create(self.cwd, interactive=True, overrides={**self.overrides, **self.permissions()}))
             self.forget_inputs()
@@ -2410,7 +2372,7 @@ class Interactive:
                 return self.adopt_credentials()
             self.say("A gateway (LiteLLM, OpenRouter) or a local server (Ollama, vLLM) is named in "
                      f"{short_path(session.settings_path())}: \"api_base\" and \"provider\", or \"gateway\" for one "
-                     "that serves several model families. `freehand login --key-env NAME` saves its key.\n"
+                     "that serves several model families. `min login --key-env NAME` saves its key.\n"
                      f"How to: docs/gateway.md · {GATEWAY_DOC}")
             return not missing
         if pick == 0:
@@ -2477,7 +2439,7 @@ class Interactive:
             self.say(f"{name} is set in the environment and comes first; the saved key is used when it is not.", "dim")
         if other_default and self.select(f"Use {label} for new sessions?", [
                 ("Yes", f"new sessions use {label} and its models"),
-                ("No", f"keep the provider you have; `freehand --provider {provider}` uses this key")],
+                ("No", f"keep the provider you have; `min --provider {provider}` uses this key")],
                 filterable=False) == 0:
             preset = session.SERVICES.get(service) or {}
             extra = {k: preset[k] for k in ("api_base", "api_key_env", "model")
@@ -2543,12 +2505,12 @@ class Interactive:
     # ---- /mcp, /diff, /copy ---------------------------------------------------------------------------------------- #
     def mcp(self, arg: str = "") -> None:
         """The person's MCP servers; one of them, asked for its tools. Looking only: the model reaches a server from
-        bash, and servers are added and removed with `freehand mcp`."""
+        bash, and servers are added and removed with `min mcp`."""
         from freehand import mcp
         known = mcp.servers(session.load_settings())
         if not known:
-            self.say("No MCP servers. Add one from a shell: `freehand mcp add NAME -- COMMAND [ARGS...]` or "
-                     "`freehand mcp add NAME --url URL`.", "dim")
+            self.say("No MCP servers. Add one from a shell: `min mcp add NAME -- COMMAND [ARGS...]` or "
+                     "`min mcp add NAME --url URL`.", "dim")
             return
         names = list(known)
         if arg and arg not in known:
@@ -2557,7 +2519,7 @@ class Interactive:
         if not arg:
             pick = self.select("MCP servers", [(n, mcp.describe(known[n])) for n in names],
                                subtitle="Enter asks a server for its tools. The model reaches them from bash "
-                                        "(freehand mcp tools, freehand mcp call).")
+                                        "(min mcp tools, min mcp call).")
             if pick is None:
                 return
             arg = names[pick]
@@ -2662,8 +2624,8 @@ class Interactive:
         self.pastes.clear()
 
     def start_over(self) -> None:
-        """Another session on the screen (/new, /resume, /fork): the last one's conversation goes; this one's welcome
-        and, when it has one, its conversation. Inline (no full screen) the terminal keeps what it printed, so a
+        """Another session on the screen (/new, /resume, /fork): the last one's conversation goes and this one's,
+        when it has one, is drawn. Inline (no full screen) the terminal keeps what it printed, so a
         rule sets the new one apart."""
         r = self.renderer
         r.close_line()
@@ -2678,8 +2640,6 @@ class Interactive:
         else:
             self.c.print()
             self.c.print(Text("─" * max(self.c.width - 1, 10), style="rule"))
-        self.print_banner(self.c)
-        r.printed, r.last_kind = True, "banner"
         if self.resumed and self.agent.items:
             self.replay()
 
@@ -2696,7 +2656,7 @@ class Interactive:
         self.forget_inputs()
         self.start_over()
         self.say(f"Forked into {d.name}; the conversation goes on here. {before} is kept as it was: "
-                 f"/resume or freehand --resume {before}.", "dim")
+                 f"/resume or min --resume {before}.", "dim")
 
     def resume(self) -> None:
         """This folder's sessions to switch to; ctrl+a every folder's. ctrl+r renames the one marked, ctrl+d moves
@@ -2857,7 +2817,7 @@ def _fetch_models(cfg: dict[str, Any]) -> list[str]:
     key = None if cfg.get("auth") == "none" else providers.api_key(str(cfg.get("api_key_env") or ""))
     if provider == "anthropic":
         if not key:
-            raise LookupError("No Anthropic API key: `freehand login anthropic` saves one "
+            raise LookupError("No Anthropic API key: `min login anthropic` saves one "
                               f"(or set ${cfg.get('api_key_env')}).")
         return [m["slug"] for m in session.refresh_models(key, cfg["api_base"], provider)]
     can_list = key or provider == "openai-chat" or cfg.get("auth") == "none"
@@ -2956,7 +2916,7 @@ def session_rows(found: list[dict[str, Any]], folders: bool = False) -> list[tup
 
 
 class JsonEvents:
-    """`freehand -p --json`: one JSON object per line on stdout for what the agent does."""
+    """`min -p --json`: one JSON object per line on stdout for what the agent does."""
 
     STREAM = {"response.output_text.delta": "text", "response.reasoning_summary_text.delta": "reasoning"}
 

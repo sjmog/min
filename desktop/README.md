@@ -1,8 +1,8 @@
 # Freehand desktop
 
-A window around `freehand web`. The Electron shell has no agent logic: released builds include the CLI, while a
-development checkout prefers its own `.venv` CLI, then an installed `freehand`. It asks for the background server
-(`freehand web --background`, which starts one when there
+A window around `min web`. The Electron shell has no agent logic: released builds include the CLI, while a
+development checkout prefers its own `.venv` CLI, then an installed `min`. It asks for the background server
+(`min web --background`, which starts one when there
 is none) and shows its page. Sessions, settings and credentials are the ones the terminal uses (`~/.freehand`), so
 a session started in one can be continued in the other.
 
@@ -12,7 +12,7 @@ account only), ends by itself after ten minutes with nothing running and no wind
 next start when Freehand was updated, unless something is running in it.
 
 ```
-desktop app (Electron)  ──asks──▶  freehand web --background  ──▶  http://127.0.0.1:<port>/?token=…
+desktop app (Electron)  ──asks──▶  min web --background  ──▶  http://127.0.0.1:<port>/?token=…
         │                                   │
         └──────── shows the page ◀──────────┘   src/freehand/web/ (the same page a browser gets)
 ```
@@ -23,7 +23,7 @@ working directory under `~/.freehand/workspaces/`; reopening a session keeps its
 
 Local Markdown file links in replies open in the default application. The adjacent `⋯` or right-click menu
 provides **Show in Finder**, **Open in Preview** (PDFs and images on macOS), **Download**, and **Copy path**.
-These actions use the shared local server API, so they also work in `freehand web`; no new desktop bridge is needed.
+These actions use the shared local server API, so they also work in `min web`; no new desktop bridge is needed.
 
 ## Supported platforms
 
@@ -35,7 +35,7 @@ release target. Signed macOS installers and a public update feed are not publish
 
 ## Run from source
 
-Needs Node 22.12 or later and `freehand` installed (`freehand --version` works in a terminal).
+Needs Node 22.12 or later and `min` installed (`min --version` works in a terminal).
 
 ```bash
 cd desktop
@@ -96,8 +96,8 @@ away from the local page.
 
 ## Self-contained workbench builds
 
-Release packages include a frozen Python CLI under `Resources/freehand/`; end users do not need Python, uv,
-Node or a separately installed `freehand`. `FREEHAND_BIN` still overrides it for development. Building from source
+Release packages include a frozen Python CLI under `Resources/min/`; end users do not need Python, uv,
+Node or a separately installed `min`. `FREEHAND_BIN` still overrides it for development. Building from source
 requires uv, Node and the target OS/architecture:
 
 ```sh

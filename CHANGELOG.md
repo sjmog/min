@@ -4,6 +4,13 @@ All notable changes to Freehand are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Changed
+- The command is now `min` (was `freehand`): `min login`, `min -c`, `min web`. The package, `FREEHAND_HOME` and
+  `~/.freehand` keep their names. Re-run `install.sh` or `min update` after upgrading; the old command is removed.
+- The terminal starts on an empty page: no welcome banner, and no sign-in list until a message needs one.
+
 ## [0.1.0] - 2026-12-01
 
 The first public release.

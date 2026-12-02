@@ -53,8 +53,8 @@
     },
     "extraResources": [
       {
-        "from": "runtime/freehand",
-        "to": "freehand",
+        "from": "runtime/min",
+        "to": "min",
         "filter": [
           "**/*"
         ]

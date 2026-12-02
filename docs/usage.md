@@ -3,43 +3,43 @@
 ## Commands
 
 ```bash
-freehand login            # Continue with ChatGPT: requests count toward your ChatGPT plan (Plus or Pro)
-freehand login anthropic  # or save an API key instead (also: login openai); it is asked for, never an argument
-freehand status           # which credentials are there
+min login            # Continue with ChatGPT: requests count toward your ChatGPT plan (Plus or Pro)
+min login anthropic  # or save an API key instead (also: login openai); it is asked for, never an argument
+min status           # which credentials are there
 cd your/project
 freehand                  # interactive session in this directory
-freehand -c               # continue the last session here (--resume to pick one)
-freehand -p "fix the failing test"   # headless: activity on stderr, the final summary on stdout
-freehand -p "..." --json  # headless with one JSON event per line on stdout
-freehand -c -p "and now the tests"   # headless: the next message of the last session here (--resume ID for another)
-git diff | freehand -p -  # headless: the task is read from standard input
-freehand check            # a few small live requests that confirm the sign-in works end to end
-freehand --provider anthropic        # Claude through the Anthropic API (ANTHROPIC_API_KEY)
-freehand --provider openai-chat --api-base https://openrouter.ai/api/v1 --model <id> --api-key-env OPENROUTER_API_KEY
-freehand models           # the models you can use (--provider for another provider's, --sync to refresh catalog)
-freehand skills           # the skills a session here is told about
-freehand web              # the same sessions in a browser window (see below)
-freehand mcp              # MCP servers: list, add (--persistent for long-lived stdio), remove (see below)
-freehand sessions         # list (--all), `sessions export <id> [-o page.html]`, `sessions rm <id>`
-freehand stats            # token use over the last 7 days, next to Codex and Claude Code from their local logs
-freehand doctor           # offline environment and security self-check (no API calls)
-freehand gc               # reclaim disk space under ~/.freehand (--days 30, --dry-run)
-freehand update           # upgrade with whichever tool installed Freehand
+min -c               # continue the last session here (--resume to pick one)
+min -p "fix the failing test"   # headless: activity on stderr, the final summary on stdout
+min -p "..." --json  # headless with one JSON event per line on stdout
+min -c -p "and now the tests"   # headless: the next message of the last session here (--resume ID for another)
+git diff | min -p -  # headless: the task is read from standard input
+min check            # a few small live requests that confirm the sign-in works end to end
+min --provider anthropic        # Claude through the Anthropic API (ANTHROPIC_API_KEY)
+min --provider openai-chat --api-base https://openrouter.ai/api/v1 --model <id> --api-key-env OPENROUTER_API_KEY
+min models           # the models you can use (--provider for another provider's, --sync to refresh catalog)
+min skills           # the skills a session here is told about
+min web              # the same sessions in a browser window (see below)
+min mcp              # MCP servers: list, add (--persistent for long-lived stdio), remove (see below)
+min sessions         # list (--all), `sessions export <id> [-o page.html]`, `sessions rm <id>`
+min stats            # token use over the last 7 days, next to Codex and Claude Code from their local logs
+min doctor           # offline environment and security self-check (no API calls)
+min gc               # reclaim disk space under ~/.freehand (--days 30, --dry-run)
+min update           # upgrade with whichever tool installed Freehand
 ```
 
 Without a ChatGPT sign-in, the OpenAI API key is used: `OPENAI_API_KEY`, or the one saved with
-`freehand login openai`. With nothing to sign in with, an interactive session opens on the choices (continue with
-ChatGPT, paste an OpenAI or an Anthropic API key, or how to set up a gateway or a local server) and sends nothing
-until one is there; a pasted key is typed unseen and kept in `~/.freehand/auth.json` only. `/login` brings the same
-list back at any time.
+`min login openai`. With nothing to sign in with, an interactive session starts on an empty input; a message sent
+then opens the choices (continue with ChatGPT, paste an OpenAI or an Anthropic API key, or how to set up a gateway or
+a local server) and waits in the input until one is there; a pasted key is typed unseen and kept in
+`~/.freehand/auth.json` only. `/login` brings the same list back at any time.
 
 ## Providers
 
 | Provider | Flag | Credentials |
 |---|---|---|
-| OpenAI Responses (default) | none | `freehand login` (ChatGPT plan), `freehand login openai` or `OPENAI_API_KEY` |
-| Anthropic Messages | `--provider anthropic` | `freehand login anthropic` or `ANTHROPIC_API_KEY` |
-| OpenAI-compatible Chat Completions | `--provider openai-chat --api-base <url> --api-key-env <VAR>` | the variable you name, or `freehand login --key-env <VAR>` |
+| OpenAI Responses (default) | none | `min login` (ChatGPT plan), `min login openai` or `OPENAI_API_KEY` |
+| Anthropic Messages | `--provider anthropic` | `min login anthropic` or `ANTHROPIC_API_KEY` |
+| OpenAI-compatible Chat Completions | `--provider openai-chat --api-base <url> --api-key-env <VAR>` | the variable you name, or `min login --key-env <VAR>` |
 
 Claude subscriptions cannot be used; Claude models need an API key.
 
@@ -48,7 +48,7 @@ model; with lower-tier models (GPT-6 Sol, Claude Sonnet 5.5, DeepSeek V4.1 Flash
 first-party harness scoring higher.
 
 `"provider": "anthropic"` in `~/.freehand/config.json` makes a provider the default, and so does
-`freehand login anthropic --default`. The first credential you add decides it by itself. A saved key is kept in
+`min login anthropic --default`. The first credential you add decides it by itself. A saved key is kept in
 `~/.freehand/auth.json`, which only your account can read; a key in the environment is passed on to commands.
 Every setting is in [config.md](config.md).
 
@@ -136,7 +136,7 @@ description: Cut a release: bump the version, tag, build, publish.
 Freehand looks in `~/.freehand/skills/`, and in a folder you trust also in `.agents/skills/` and
 `.freehand/skills/` of the repository and of the current directory. The model is told each skill's name,
 description and path, and reads the file itself when a task matches; nothing of a skill is in the context until
-then. `freehand skills` (or `/skills`) lists what a session is told about. Without skills the first message is what
+then. `min skills` (or `/skills`) lists what a session is told about. Without skills the first message is what
 it was. `/NAME` (a skill's name) asks the model to use that skill.
 
 ### Your own commands
@@ -151,12 +151,12 @@ the `/` menu. It sends a message as you would type it; Freehand's own commands k
 Freehand gives the model one tool, bash, and MCP does not change that: a server is reached with a command.
 
 ```bash
-freehand mcp add files -- npx -y @modelcontextprotocol/server-filesystem ~/notes   # a server started as a process
-freehand mcp add docs --url https://example.com/mcp --header 'Authorization=Bearer ${DOCS_TOKEN}'   # one over HTTP
-freehand mcp                      # list them; `freehand mcp remove NAME` removes one
-freehand mcp tools files          # a server's tools, one line each
-freehand mcp tools files read_file   # one tool with its description and input schema
-freehand mcp call files read_file '{"path": "todo.md"}'
+min mcp add files -- npx -y @modelcontextprotocol/server-filesystem ~/notes   # a server started as a process
+min mcp add docs --url https://example.com/mcp --header 'Authorization=Bearer ${DOCS_TOKEN}'   # one over HTTP
+min mcp                      # list them; `min mcp remove NAME` removes one
+min mcp tools files          # a server's tools, one line each
+min mcp tools files read_file   # one tool with its description and input schema
+min mcp call files read_file '{"path": "todo.md"}'
 ```
 
 Servers are kept under `mcp_servers` in `~/.freehand/config.json`. `${NAME}` in `--env` and `--header` values is
@@ -172,21 +172,21 @@ this client asks a server for; a server's own requests (sampling, roots, elicita
 ## In a browser, and the desktop app
 
 ```bash
-freehand web              # opens http://127.0.0.1:<port>/ in your browser; Ctrl-C stops it
-freehand web --no-open --port 8123
+min web              # opens http://127.0.0.1:<port>/ in your browser; Ctrl-C stops it
+min web --no-open --port 8123
 ```
 
-These are the same sessions as in the terminal: one started here continues there with `freehand --resume`, and the
+These are the same sessions as in the terminal: one started here continues there with `min --resume`, and the
 other way round. The page is its own interface, not the terminal's redrawn.
 See also the [interface controls guide](web-ui.md) for previews, code wrapping and panel shortcuts:
 
 - **Conversations.** Use `+` beside **Conversations** to start without a project, or choose **No project** from
-  **Work in** on the welcome page. The desktop app starts here when it has no saved selection; `freehand web` still
+  **Work in** on the welcome page. The desktop app starts here when it has no saved selection; `min web` still
   starts in the folder you launched it from. No directory is created until you start a session. Each new session gets
   `~/.freehand/workspaces/<session-id>/` as its working directory (`$FREEHAND_HOME/workspaces/` with a custom home).
   Its files persist across restarts. These sessions appear directly in **Conversations**, separate from
   **Projects**. The session menu's **Copy working directory** gives you the path. Forks share that directory, just as
-  project sessions share a folder; deleting a conversation or running `freehand gc` does not delete these files.
+  project sessions share a folder; deleting a conversation or running `min gc` does not delete these files.
   Remove a workspace yourself when you no longer need it. Commands still run with your permissions, not in a sandbox.
 - **Files in replies.** Click a local Markdown link (`[review](output/review.pdf)`) to open a document in its
   default application. Use the `⋯` next to it, or right-click it, for **Show in Finder** (macOS), **Open in Preview**
@@ -270,7 +270,7 @@ after ten minutes with nothing running and no window open.
 
 ## Headless runs
 
-`freehand -p TASK` works on one task and prints the model's summary on stdout; what it does on the way goes to
+`min -p TASK` works on one task and prints the model's summary on stdout; what it does on the way goes to
 stderr. The exit status is 0 when the run ended normally, 1 on an error or a reached usage limit, 2 when it could
 not start (no credentials, no task) and 130 when interrupted.
 

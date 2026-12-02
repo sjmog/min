@@ -21,7 +21,7 @@ PROMPT = Path(__file__).resolve().parent / "prompt.md"
 DIST = "freehand-ai"                 # the distribution name; the command and the package are called freehand
 SOURCE = "git+https://github.com/microsoft/FreeHand"     # where install.sh builds it from; not on PyPI yet
 CHECK_MODEL = "gpt-6.1-sol"          # live checks use this model by default, not the benchmark model (gpt-6-astra)
-# `freehand login <service>` saves an API key under the variable the provider reads it from.
+# `min login <service>` saves an API key under the variable the provider reads it from.
 KEY_SERVICES = {
     "openai": ("OpenAI", providers.RESPONSES, "OPENAI_API_KEY"),
     "anthropic": ("Anthropic", providers.ANTHROPIC, "ANTHROPIC_API_KEY"),
@@ -41,7 +41,7 @@ KEY_SERVICES = {
     "mistral": ("Mistral", providers.CHAT, "MISTRAL_API_KEY"),
 }
 UNTRUSTED_HEADLESS = ("This folder is not trusted, so its AGENTS.md and project skills are left out. To load them, "
-                      "run `freehand` here once and trust the folder.")
+                      "run `min` here once and trust the folder.")
 CHECK_TASK = ("This is a connectivity check of the Freehand harness. Call the bash tool with command "
               "'echo freehand-check && cat check_token.txt' right now, then reply with its output.")
 
@@ -135,7 +135,7 @@ def login_key(args: argparse.Namespace, label: str, provider: str | None, name: 
         preset = session.SERVICES.get(args.service or "") or {}
         flags = f"--provider {provider}" + (
             f" --api-base {preset['api_base']} --api-key-env {name}" if preset.get("api_base") else "")
-        print(f"Use it with `freehand {flags}`, or make it the default: `freehand login {args.service} --default`.")
+        print(f"Use it with `min {flags}`, or make it the default: `min login {args.service} --default`.")
     return 0
 
 
@@ -168,7 +168,7 @@ def cmd_login(args: argparse.Namespace) -> int:
     print(f"Signed in with ChatGPT as {acct.get('email') or acct['subject']}.")
     if not acct.get("plan_usage"):
         print("Plan usage was not granted, so Freehand cannot use your ChatGPT plan with this sign-in. Run "
-              "`freehand login` again and allow it, or use your own API key (`freehand login openai`).")
+              "`min login` again and allow it, or use your own API key (`min login openai`).")
         return 1
     if first:
         print("\nYou're using your ChatGPT plan\n"
@@ -212,18 +212,18 @@ def cmd_status(args: argparse.Namespace) -> int:
         if acct.get("plan_usage"):
             print(plan_line())
         else:
-            print("Plan usage is not enabled for this sign-in; run `freehand login` again and allow it.")
+            print("Plan usage is not enabled for this sign-in; run `min login` again and allow it.")
         left = float(acct.get("expires_at") or 0) - time.time()
         print(f"Access token: {'valid for %d min' % (left // 60) if left > 0 else 'expired'} (refreshed automatically)")
     else:
-        print("Not signed in with ChatGPT (`freehand login`).")
+        print("Not signed in with ChatGPT (`min login`).")
     saved = store.api_keys()
     names = sorted({v[2] for v in KEY_SERVICES.values()} | set(saved))
     found = [(n, "environment" if os.environ.get(n) else "saved") for n in names if os.environ.get(n) or n in saved]
     for name, where in found:
         print(f"API key {name}: {where}")
     if not found:
-        print("No API keys (`freehand login openai`, `freehand login anthropic`, or the environment).")
+        print("No API keys (`min login openai`, `min login anthropic`, or the environment).")
     settings = session.load_settings()
     print(f"Provider of new sessions: {settings.get('provider') or providers.RESPONSES}"
           + (" (through the gateway in config.json)" if session.gateway() else ""))
@@ -424,7 +424,7 @@ def run_print(task: str, cwd: Path, overrides: dict[str, Any], as_json: bool = F
     if resume:
         d = session.find(resume)
         if d is None:
-            print(f"No single session matches {resume!r} (see `freehand sessions --all`).", file=sys.stderr)
+            print(f"No single session matches {resume!r} (see `min sessions --all`).", file=sys.stderr)
             return 2
     elif cont or resume is not None:
         found = session.for_cwd(cwd, interactive_only=False)
@@ -462,7 +462,7 @@ def run_print(task: str, cwd: Path, overrides: dict[str, Any], as_json: bool = F
                                    + task.strip() + "\n", encoding="utf-8")
         rc, summary = ui.run_headless(d, console=console, json_out=json_out)
     if summary:
-        # the answer is what stdout is for: `x=$(freehand -p ...)` must not take an error for one
+        # the answer is what stdout is for: `x=$(min -p ...)` must not take an error for one
         print(summary, file=sys.stdout if rc == 0 else sys.stderr)
     return rc
 
@@ -471,7 +471,7 @@ VALUE_OPTIONS = {"-p", "--print", "--model", "--effort", "--provider", "--api-ba
 
 
 def first_message(argv: list[str], commands: set[str]) -> tuple[list[str], str | None]:
-    """`freehand "fix the failing test"`: a first word that is not a subcommand is treated as the session's first
+    """`min "fix the failing test"`: a first word that is not a subcommand is treated as the session's first
     message. Returns the arguments without it, and the message."""
     i = 0
     while i < len(argv):
@@ -525,7 +525,7 @@ def pick_session(cwd: Path, wanted: str | None, latest: bool) -> Path | None:
 
 def run_interactive(cwd: Path, args: argparse.Namespace, overrides: dict[str, Any]) -> int:
     if not sys.stdin.isatty():
-        print("The interactive session needs a terminal; use `freehand -p \"<task>\"` for scripts.", file=sys.stderr)
+        print("The interactive session needs a terminal; use `min -p \"<task>\"` for scripts.", file=sys.stderr)
         return 2
     from freehand import session, ui
     d = pick_session(cwd, args.resume or None, args.cont) if (args.cont or args.resume is not None) else None
@@ -554,7 +554,7 @@ def cmd_sessions(args: argparse.Namespace) -> int:
     if args.action in ("rm", "export"):
         d = session.find(args.id) if args.id else None
         if d is None:
-            print(f"No single session matches {args.id!r} (see `freehand sessions`).", file=sys.stderr)
+            print(f"No single session matches {args.id!r} (see `min sessions`).", file=sys.stderr)
             return 1
         if args.action == "export":
             from freehand import export
@@ -599,7 +599,7 @@ def cmd_trace(args: argparse.Namespace) -> int:
         here = session.for_cwd(Path.cwd(), interactive_only=False)
         d = Path(here[0]["path"]) if here else None
     if d is None:
-        print(f"No single session matches {args.id!r} (see `freehand sessions`)." if args.id
+        print(f"No single session matches {args.id!r} (see `min sessions`)." if args.id
               else "No session here yet (pass a session ID).", file=sys.stderr)
         return 1
     r = calltrace.Reader(calltrace.trace_dir(d))
@@ -641,7 +641,7 @@ def cmd_trace(args: argparse.Namespace) -> int:
         what = (f"ok · {u.get('input_tokens', 0):,} in, {u.get('output_tokens', 0):,} out" if o.get("ok")
                 else f"failed: {o.get('status') or o.get('error_type') or 'no answer'}" if o else "no outcome (cut short)")
         print(f"{n:>4}  {rec['turn']:>4}  {rec['items']:>5}  {len(rec['add']):>4}  {what}")
-    print("freehand trace ID --request N prints a request exactly as sent; --verify checks them all.")
+    print("min trace ID --request N prints a request exactly as sent; --verify checks them all.")
     return 0
 
 
@@ -676,8 +676,8 @@ def cmd_mcp(args: argparse.Namespace) -> int:
             tag = " (persistent)" if spec.get("persistent") else ""
             print(f"{name}  {mcp.describe(spec)}{tag}")
         if not known:
-            print("No MCP servers. Add one with `freehand mcp add NAME -- COMMAND [ARGS...]` or "
-                  "`freehand mcp add NAME --url URL`.")
+            print("No MCP servers. Add one with `min mcp add NAME -- COMMAND [ARGS...]` or "
+                  "`min mcp add NAME --url URL`.")
         return 0
     if action == "add":
         pairs = {}
@@ -698,7 +698,7 @@ def cmd_mcp(args: argparse.Namespace) -> int:
                  **({"persistent": True} if getattr(args, "persistent", False) else {})})
         session.save_setting("mcp_servers", {**raw, args.server: spec})
         print(f"Added {args.server}: {mcp.describe(spec)}\nNew sessions are told about it; "
-              f"`freehand mcp tools {args.server}` checks that it answers.")
+              f"`min mcp tools {args.server}` checks that it answers.")
         return 0
     if action == "remove":
         if args.server not in raw:
@@ -710,7 +710,7 @@ def cmd_mcp(args: argparse.Namespace) -> int:
     spec = known.get(args.server)
     if spec is None:
         print(f"No MCP server is called {args.server!r}" + (f"; there are: {', '.join(known)}." if known else
-              "; none is set up (`freehand mcp add`)."), file=sys.stderr)
+              "; none is set up (`min mcp add`)."), file=sys.stderr)
         return 2
     if action == "_daemon":
         return mcp.serve_daemon(args.server, spec)
@@ -849,7 +849,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     cfg = session.new_config(Path.cwd(), interactive=True)
     prob = session.credentials_problem(cfg)
     row(prob is None, "credentials",
-        "configured" if prob is None else "not configured — run `freehand login` or set an API key")
+        "configured" if prob is None else "not configured — run `min login` or set an API key")
     home = auth.home()
     for fname in ("auth.json", "web.json"):
         fp = home / fname
@@ -869,7 +869,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     total = sum(sizes.values())
     parts = ", ".join(f"{k} {_fmt_bytes(v)}" for k, v in sizes.items() if v)
     detail = f"{_fmt_bytes(total)} ({parts})" if parts else "0 B (empty)"
-    row(None if total > 1_000_000_000 else True, "disk", detail + (" — run `freehand gc`" if total > 1e9 else ""))
+    row(None if total > 1_000_000_000 else True, "disk", detail + (" — run `min gc`" if total > 1e9 else ""))
     return 0 if ok else 1
 
 
@@ -999,9 +999,9 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
-    parser = argparse.ArgumentParser(prog="freehand", description="An agent harness that leaves the decisions to the model. "
+    parser = argparse.ArgumentParser(prog="min", description="An agent harness that leaves the decisions to the model. "
                                      "Run without a command for an interactive session in the current directory.")
-    parser.add_argument("--version", action="version", version=f"freehand {__version__}")
+    parser.add_argument("--version", action="version", version=f"min {__version__}")
     parser.add_argument("-p", "--print", dest="task", metavar="TASK", help="run TASK without the interactive UI; "
                         "activity goes to stderr, the final summary to stdout. `-p -` reads TASK from standard input")
     parser.add_argument("--json", action="store_true", help="with -p: print one JSON event per line on stdout "

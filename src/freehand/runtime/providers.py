@@ -1584,7 +1584,7 @@ def get(name: str | None) -> Any:
 
 
 def api_key(env_name: str | None) -> str | None:
-    """The key named *env_name*: from the environment, else the one saved under that name with `freehand login
+    """The key named *env_name*: from the environment, else the one saved under that name with `min login
     <provider>` (auth.json)."""
     if not env_name:
         return None

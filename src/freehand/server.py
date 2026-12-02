@@ -1,4 +1,4 @@
-"""`freehand web`: the sessions of this machine in a browser window, and what the desktop app shows.
+"""`min web`: the sessions of this machine in a browser window, and what the desktop app shows.
 
 A small HTTP server on the loopback interface, standard library only. It serves the page in web/ and a JSON API over
 the same sessions the terminal interface uses (control.py runs them), with one stream of events per session
@@ -6,7 +6,7 @@ the same sessions the terminal interface uses (control.py runs them), with one s
 
 Whoever can call this API can run commands as you, so three things keep it to the person who started it:
 - it listens on 127.0.0.1 only;
-- every request needs the token made at startup. The address `freehand web` opens carries it once; the page then
+- every request needs the token made at startup. The address `min web` opens carries it once; the page then
   holds it in a cookie that other sites cannot send (SameSite=Strict) or read (HttpOnly);
 - the Host header must be this server's own, so a foreign name that was pointed at 127.0.0.1 (DNS rebinding) is
   refused, and a request that changes something must come from this server's own page (Origin).
@@ -58,7 +58,7 @@ def themed(page: bytes) -> bytes:
     return page.replace(b'<html lang="en">', b'<html lang="en" data-theme="' + theme.encode() + b'">', 1)
 
 
-# Browsers keep cookies per host, not per port: each server names its own, or a second `freehand web` (or the desktop
+# Browsers keep cookies per host, not per port: each server names its own, or a second `min web` (or the desktop
 # app beside the command line) would sign the first one's pages out.
 COOKIE = "freehand_token_{port}"
 PING_S = 15.0                  # a comment line this often keeps an idle event stream open through proxies and sleeps
@@ -483,7 +483,7 @@ class Hub:
                 "paths": {"config": str(session.settings_path()), "sessions": str(session.sessions_dir())}}
 
     def save_key(self, service: str, key: str, make_default: bool = False) -> None:
-        """An API key typed into the page: kept in auth.json like `freehand login <service>` keeps it. The only
+        """An API key typed into the page: kept in auth.json like `min login <service>` keeps it. The only
         credential there is (or when *make_default* is set) becomes what new sessions use."""
         if service not in KEYS or not key.strip():
             raise ApiError(400, "No key was given.")
@@ -727,7 +727,7 @@ class Handler(BaseHTTPRequestHandler):
         self.hub.active = time.time()
         url = urllib.parse.urlsplit(self.path)
         query = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
-        if url.path == "/" and "token" in query:      # the address `freehand web` opened: keep the token, drop it
+        if url.path == "/" and "token" in query:      # the address `min web` opened: keep the token, drop it
             ok = hmac.compare_digest(query["token"].encode(), self.hub.token.encode())
             ok = ok and f"http://{self.headers.get('Host', '')}" in self.own_origin()
             cookie = f"{self.cookie()}={self.hub.token}; HttpOnly; SameSite=Strict; Path=/"
@@ -735,7 +735,7 @@ class Handler(BaseHTTPRequestHandler):
                        "text/plain; charset=utf-8", {"Location": "/", "Set-Cookie": cookie} if ok else None)
             return
         if not self.allowed(changing=False):
-            self.reply(403, b"Open Freehand with the address `freehand web` printed; this one carries no sign-in.\n",
+            self.reply(403, b"Open Freehand with the address `min web` printed; this one carries no sign-in.\n",
                        "text/plain; charset=utf-8")
             return
         if url.path in STATIC:

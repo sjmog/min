@@ -52,7 +52,7 @@ curl -LsSf https://raw.githubusercontent.com/microsoft/FreeHand/main/install.sh 
 ```
 
 脚本会在缺少 [uv](https://docs.astral.sh/uv/) 时先安装它，再安装 Freehand 及其自带的 Python 3.12。已经装了 uv 的话，等价命令是
-`uv tool install --python 3.12 git+https://github.com/microsoft/FreeHand`。两种方式都可以用 `freehand update` 升级。
+`uv tool install --python 3.12 git+https://github.com/microsoft/FreeHand`。两种方式都可以用 `min update` 升级。
 如果要参与开发，见[开发](#开发)。
 
 ## 快速开始
@@ -66,7 +66,7 @@ curl -LsSf https://raw.githubusercontent.com/microsoft/FreeHand/main/install.sh 
 </p>
 
 我们推荐使用桌面应用：文件、改动、Git 和终端都在对话旁边，并且与终端版共用同一套会话和设置。签名安装包
-暂未发布，需要从源码构建（需要 Node 22.12 及以上，以及按[安装](#安装)装好的 `freehand`）：
+暂未发布，需要从源码构建（需要 Node 22.12 及以上，以及按[安装](#安装)装好的 `min`）：
 
 ```bash
 git clone https://github.com/microsoft/FreeHand.git && cd FreeHand/desktop
@@ -74,18 +74,18 @@ npm install
 npm run app        # 构建 desktop/dist/mac-arm64/Freehand.app；用 `npm start` 可以不构建直接运行
 ```
 
-在应用里登录，或使用 `freehand login`。更多说明见 [desktop/README.md](desktop/README.md)、
+在应用里登录，或使用 `min login`。更多说明见 [desktop/README.md](desktop/README.md)、
 [docs/web-ui.md](docs/web-ui.md) 和 [docs/workbench.md](docs/workbench.md)（英文）。
 
 ### 终端
 
 ```bash
-freehand login            # 用 ChatGPT（Plus 或 Pro）登录；或使用 API key：freehand login openai | anthropic
+min login            # 用 ChatGPT（Plus 或 Pro）登录；或使用 API key：min login openai | anthropic
 cd your/project
 freehand                  # 在当前目录开启交互会话
-freehand -c               # 继续这里的上一次会话
-freehand -p "fix the failing test"   # 无界面运行：过程输出到 stderr，最终总结输出到 stdout
-freehand web              # 在浏览器中打开同样的会话
+min -c               # 继续这里的上一次会话
+min -p "fix the failing test"   # 无界面运行：过程输出到 stderr，最终总结输出到 stdout
+min web              # 在浏览器中打开同样的会话
 ```
 
 全部命令、快捷键、斜杠命令和设置见 [docs/usage.md](docs/usage.md) 和 [docs/config.md](docs/config.md)（英文）。
@@ -114,7 +114,7 @@ https://github.com/user-attachments/assets/ed6a45ba-9923-444d-b872-0a55e5368f16
 任务开始前，模型看到的只有约 0.35K 个 token 和一个工具。每一轮结束后，模型还能看到自己的用量：上下文大小、token 数
 （含缓存命中部分）、费用和已用时间。
 
-面向模型的部分刻意保持这么小；面向人的部分则很完整：桌面应用（Beta）、浏览器界面（`freehand web`）和终端界面，支持流式
+面向模型的部分刻意保持这么小；面向人的部分则很完整：桌面应用（Beta）、浏览器界面（`min web`）和终端界面，支持流式
 Markdown、随时中断、会话与恢复、逐轮撤销、切换模型、费用和上下文显示以及导出 HTML。
 
 ## 结果
@@ -148,9 +148,9 @@ Harness 以及同样只用 bash 的 mini-swe-agent。在同一批机器、同一
 
 | 服务商 | 登录方式 |
 |---|---|
-| OpenAI（默认） | `freehand login` 使用 ChatGPT Plus 或 Pro 订阅，或 `freehand login openai` 使用 API key |
-| Anthropic | `freehand login anthropic`，然后 `freehand --provider anthropic` |
-| 任意兼容 OpenAI Chat Completions 的接口 | `freehand --provider openai-chat --api-base <url> --api-key-env <VAR>` |
+| OpenAI（默认） | `min login` 使用 ChatGPT Plus 或 Pro 订阅，或 `min login openai` 使用 API key |
+| Anthropic | `min login anthropic`，然后 `min --provider anthropic` |
+| 任意兼容 OpenAI Chat Completions 的接口 | `min --provider openai-chat --api-base <url> --api-key-env <VAR>` |
 | LiteLLM 等网关，用一个 key 访问 GPT、Claude 和 Gemini | [docs/gateway.md](docs/gateway.md) |
 
 在运行中的会话里用 `/model` 切换模型，服务商会随之切换。
