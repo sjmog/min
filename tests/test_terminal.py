@@ -147,6 +147,22 @@ def test_the_first_model_is_picked_from_the_list_even_with_keys_already_set(tmp_
     drv.quit()
 
 
+def test_a_model_two_services_serve_starts_on_the_one_signed_in_to(tmp_path, isolated_home, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-from-the-shell")
+    first = session.create(tmp_path, interactive=True, default_model=False)
+    drv = Session(first, tmp_path)
+    drv.back()
+    drv.send("/model\r")
+    drv.asked("Model")
+    drv.send("\r")                                                # gpt-6.1-sol
+    drv.asked("gpt-6.1-sol")                                      # a ChatGPT plan or an OpenAI key
+    drv.send("\r")                                                # the key it has, not the browser
+    drv.back()
+    cfg = drv.app.agent.cfg
+    assert (cfg["provider"], cfg["model"]) == ("openai-responses", "gpt-6.1-sol")
+    drv.quit()
+
+
 # ---- what a turn leaves on screen -------------------------------------------------------------------------------- #
 def renderer(width=100, **kw):
     buf = io.StringIO()

@@ -2435,33 +2435,33 @@ class Interactive:
         """Until a model is chosen /model lists the models of the services min knows, by name only. A model more than
         one service serves (a ChatGPT plan or an OpenAI key) asks which next. The service is signed in to unless it
         is already, the session moves to it, and the model's name there is returned."""
-        ways = [("chatgpt", session.DEFAULT_MODEL, "ChatGPT plan")] + [
-            (name, s.get("model") or session.DEFAULT_MODELS[s["provider"]], f"{s['label']} API key")
+        ways = [("chatgpt", providers.RESPONSES, session.DEFAULT_MODEL, "ChatGPT plan")] + [
+            (name, s["provider"], s.get("model") or session.DEFAULT_MODELS[s["provider"]], f"{s['label']} API key")
             for name, s in session.SERVICES.items()]
-        models: dict[str, list[tuple[str, str, str]]] = {}
+
+        def signed_in(service: str) -> bool:
+            return auth.Store().has_login() if service == "chatgpt" else bool(
+                providers.api_key(session.SERVICES[service]["api_key_env"]))
+        models: dict[str, list[tuple[str, str, str, str]]] = {}
         for way in ways:                              # anthropic/claude-opus-5.5 on OpenRouter is claude-opus-5-5
-            models.setdefault(way[1].rsplit("/", 1)[-1].replace(".", "-"), []).append(way)
-        names = [found[0][1] for found in models.values()]
+            models.setdefault(way[2].rsplit("/", 1)[-1].replace(".", "-"), []).append(way)
+        names = [found[0][2].rsplit("/", 1)[-1] for found in models.values()]
         pick = self.select("Model", [(name, "") for name in names])
         if pick is None:
             return ""
         options = list(models.values())[pick]
-        got = 0 if len(options) == 1 else self.select(names[pick], [(label, "") for *_, label in options],
-                                                       filterable=False)
+        ready = [i for i, way in enumerate(options) if signed_in(way[0])]
+        got = 0 if len(options) == 1 else self.select(names[pick], [(way[3], "") for way in options],
+                                                       initial=(ready or [0])[0], filterable=False)
         if got is None:
             return ""
-        service, model, _ = options[got]
-
-        def signed_in() -> bool:
-            return auth.Store().has_login() if service == "chatgpt" else bool(
-                providers.api_key(session.SERVICES[service]["api_key_env"]))
-        if not signed_in() and service == "chatgpt":
+        service, provider, model, _ = options[got]
+        if not signed_in(service) and service == "chatgpt":
             self.login_chatgpt()
-        elif not signed_in():
+        elif not signed_in(service):
             self.login_key(service, default=True)
-        if not signed_in():                                   # cancelled: nothing changes
+        if not signed_in(service):                            # cancelled: nothing changes
             return ""
-        provider = session.SERVICES.get(service, session.SERVICES["openai"])["provider"]
         session.set_default_provider(provider, cli.preset_settings(provider, service))
         return model if self.adopt_credentials(switch=True) else ""
 
