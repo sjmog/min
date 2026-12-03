@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 DIST = "min"                        # the distribution name, as uv and pipx know it
+SOURCE_CHANGED = "source"                       # what a checkout goes on in once its source is saved
 SOURCE = "https://github.com/sjmog/min"         # where install.sh builds it from; not on PyPI yet
 RELEASE = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 CHECK_EVERY_S = 3600
@@ -30,6 +31,26 @@ def installed_from() -> tuple[str, str, str] | None:
     vcs = record.get("vcs_info") or {}
     release = vcs.get("requested_revision") or ""
     return (record["url"], release, vcs["commit_id"]) if vcs.get("commit_id") and (not release or RELEASE.fullmatch(release)) else None
+
+
+def checkout() -> Path | None:
+    """The source this min runs from, when it is a checkout (`uv run min`, an editable install): saving a change to
+    it is the update."""
+    here = Path(__file__).resolve().parent
+    return here if (here.parents[1] / "pyproject.toml").is_file() and installed_from() is None else None
+
+
+def stamp(source: Path) -> float:
+    return max((f.stat().st_mtime for f in source.rglob("*") if f.suffix in (".py", ".md")), default=0.0)
+
+
+def imports() -> bool:
+    """Whether the source as saved now starts: a file half written must not end the session."""
+    try:
+        return subprocess.run([sys.executable, "-c", "import freehand.cli, freehand.ui"], timeout=60,
+                              capture_output=True, stdin=subprocess.DEVNULL).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 def newest_release(repository: str) -> str | None:

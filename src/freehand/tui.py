@@ -765,14 +765,14 @@ class InputArea:
             self.log.offset = 0                # back to the newest output
         return self.app.run()
 
-    def end_when_idle(self, result: str) -> None:
+    def end_when_idle(self, result: str, idle: float | None = None) -> None:
         """From another thread, called every second or so: read() returns *result* once nothing is typed, the editor
         (Ctrl-G) is closed, and no key has been pressed and no turn has run for IDLE_S."""
         def end() -> None:
             now = time.monotonic()
             if self.host.busy or self.buffer.text or self.editing:
                 self.last_active = now
-            elif self.app.is_running and now - self.last_active >= IDLE_S:
+            elif self.app.is_running and now - self.last_active >= (IDLE_S if idle is None else idle):
                 self.app.exit(result=result)
         loop = self.app.loop
         if loop is not None:

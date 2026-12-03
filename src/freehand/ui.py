@@ -1465,7 +1465,9 @@ class Interactive:
         if self.resumed and self.agent.items:
             self.replay()
         if os.environ.get("FREEHAND_UPDATED_TO"):
-            self.renderer.notice(f"Updated min to {os.environ.pop('FREEHAND_UPDATED_TO')[:7]}")
+            to = os.environ.pop("FREEHAND_UPDATED_TO")
+            self.renderer.notice("Reloaded min's source" if to == updates.SOURCE_CHANGED
+                                 else f"Updated min to {to[:7]}")
 
     def replay(self, resumed: bool = True, every: bool = False) -> None:
         """The conversation so far, drawn as it looked live: each turn closed by its receipt ("Worked for …", as
@@ -1527,6 +1529,9 @@ class Interactive:
         running = updates.installed_from()
         if running and session.load_settings().get("auto_update", True) is not False:
             threading.Thread(target=self.update_when_idle, args=(running[2],), name="freehand-update", daemon=True).start()
+        source = updates.checkout()
+        if source is not None and os.environ.get("FREEHAND_RELOAD", "1") != "0":
+            threading.Thread(target=self.reload_when_saved, args=(source,), name="freehand-reload", daemon=True).start()
         try:
             return self.loop(patch_stdout)
         finally:
@@ -1554,6 +1559,21 @@ class Interactive:
             if self.prompt is not None:
                 self.prompt.end_when_idle(tui.UPDATE)
             time.sleep(1)
+
+    def reload_when_saved(self, source: Path) -> None:
+        """Run from a checkout: a change saved to min's source goes on in this session as soon as the model is done
+        and nothing is typed, as an update does."""
+        seen = updates.stamp(source)
+        while not self.updated:
+            time.sleep(1)
+            now = updates.stamp(source)
+            if now != seen and updates.imports():
+                self.updated = updates.SOURCE_CHANGED
+            seen = now
+        while True:
+            if self.prompt is not None:
+                self.prompt.end_when_idle(tui.UPDATE, idle=0.0)
+            time.sleep(0.5)
 
     def go_on_in_update(self) -> None:
         """The new min, on this session. Should it fail to start, the shell is left as it was before min started."""

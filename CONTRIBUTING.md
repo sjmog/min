@@ -28,14 +28,15 @@ min has one design rule: **minimal for the model, complete for the human.**
 
 ## Trying a change
 
-`uv run min` runs the checkout. To make the `min` you use every day the checkout, so a change shows the next time
-you start it:
+`uv run min` runs the checkout. To make the `min` you use every day the checkout:
 
 ```bash
 uv tool install --force --editable .
 ```
 
-An install from a checkout does not update itself; the install command in the README goes back to releases.
+Run from a checkout, min reloads itself into the same session when a file of its source is saved (once the
+model is done and the input is empty; `FREEHAND_RELOAD=0` turns this off). It does not update itself from
+releases; the install command in the README goes back to releases.
 
 ## Pull requests
 

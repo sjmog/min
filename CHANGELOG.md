@@ -8,6 +8,9 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ### Changed
 - The input is back at the bottom of the screen; the activity line still follows the transcript.
+- Run from a checkout (`uv run min`, an editable install), min reloads itself into the same session when its
+  source is saved and it still starts, once the model is done and the input is empty. `FREEHAND_RELOAD=0` turns
+  this off.
 
 ## [0.2.3] - 2026-12-03
 

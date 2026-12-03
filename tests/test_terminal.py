@@ -695,3 +695,19 @@ def test_a_link_in_a_reply_reads_as_its_words_and_address_not_as_escape_codes():
     c.print("[link=https://x.example]linked[/link] words")                 # a hyperlink from anywhere else
     shown = ["".join(t for _, t in log._parse(line)).rstrip() for line in log.lines if line.strip()]
     assert shown == ["See the docs (https://example.com/docs) now.", "linked words"]
+
+
+def test_a_checkout_reloads_once_its_source_is_saved_and_it_still_imports(tmp_path, monkeypatch):
+    assert updates.checkout() is not None and updates.imports()          # the tests run from the checkout
+    (tmp_path / "ui.py").write_text("x = 1\n")
+    ended: list[tuple[str, float]] = []
+    prompt = SimpleNamespace(end_when_idle=lambda result, idle: ended.append((result, idle)))
+    app = SimpleNamespace(updated=None, prompt=prompt)
+    monkeypatch.setattr(updates, "imports", lambda: True)
+    threading.Thread(target=ui.Interactive.reload_when_saved, args=(app, tmp_path), daemon=True).start()
+    time.sleep(1.5)
+    assert app.updated is None and not ended                            # nothing saved, nothing to do
+    (tmp_path / "ui.py").write_text("x = 2\n")
+    os.utime(tmp_path / "ui.py", (time.time() + 5, time.time() + 5))
+    wait_until(lambda: ended, what="the reload")
+    assert app.updated == updates.SOURCE_CHANGED and ended[0] == (tui.UPDATE, 0.0)

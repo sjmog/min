@@ -1,4 +1,9 @@
+import os
+
 import pytest
+
+# the tests run from the checkout: min must not reload itself because a file of it was saved meanwhile
+os.environ["FREEHAND_RELOAD"] = "0"
 
 
 def pytest_sessionstart(session):
