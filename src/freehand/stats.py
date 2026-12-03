@@ -1,4 +1,4 @@
-"""Token use over a period: min sessions, and for comparison Codex and Claude Code from their local logs.
+"""Token use over a period: sessions run with min, and for comparison Codex and Claude Code from their local logs.
 
 Codex: ~/.codex/sessions/**/rollout-*.jsonl, the last `token_count` event of each rollout (cumulative usage; input
 includes cached). Claude Code: ~/.claude/projects/*/*.jsonl, assistant entries' `message.usage`, deduplicated by

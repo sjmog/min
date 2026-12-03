@@ -79,7 +79,7 @@ def test_loop_runs_bash_then_finishes_and_carries_reasoning(tmp_path):
     assert m["cost_usd"] == pytest.approx(2 * ((100 * 1e-5 + 900 * 1e-6) + 50 * 5e-5) + 1e-5, rel=0.05)
 
 
-# ---- min changes ----------------------------------------------------------------------------------------------- #
+# ---- min changes --------------------------------------------------------------------------------------------------- #
 def test_prompt_names_the_real_transcript_path(tmp_path):
     srv = FakeResponses([[say("ok")]])
     try:

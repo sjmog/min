@@ -7,7 +7,7 @@ Harbor is not a dependency of min; install it next to min in the environment tha
 (it needs Python 3.12 or later):
 
 ```bash
-pip install git+https://github.com/microsoft/FreeHand harbor
+pip install git+https://github.com/sjmog/min harbor
 harbor run -p tasks/<task> -a freehand.integrations.harbor:MinAgent -m gpt-6-astra \
   --ak reasoning_effort=high --ak api_base=http://<proxy>/v1
 ```

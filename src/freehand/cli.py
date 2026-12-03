@@ -914,7 +914,7 @@ def cmd_gc(args: argparse.Namespace) -> int:
 def cmd_stats(args: argparse.Namespace) -> int:
     from freehand import stats
     by = stats.collect(args.days)
-    print(f"Token use in the last {args.days:g} days (min sessions; Codex and Claude Code from their local logs)")
+    print(f"Token use in the last {args.days:g} days (sessions run with min; Codex and Claude Code from their local logs)")
     for line in stats.report(by, args.by_model):
         print(line)
     if not by:

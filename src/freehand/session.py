@@ -575,7 +575,7 @@ def trash(d: Path) -> Path:
             try:
                 fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                raise RuntimeError("the model is working in that session in another min; stop it there "
+                raise RuntimeError("the model is working in that session in another min window; stop it there "
                                    "first") from None
             fcntl.flock(f, fcntl.LOCK_UN)
     target = auth.home() / "trash" / d.name
