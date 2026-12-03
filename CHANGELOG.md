@@ -1,10 +1,14 @@
 # Changelog
 
-All notable changes to Freehand are recorded here. The format follows
+All notable changes to min (Freehand before 0.2.0) are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
+
+## [0.2.0] - 2026-12-03
+
+min: the first release under this name, from github.com/sjmog/min.
 
 ### Changed
 - The command is now `min` (was `freehand`): `min login`, `min -c`. The package, `FREEHAND_HOME` and
