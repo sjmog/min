@@ -44,6 +44,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - run: FREEHAND_INSTALL_SPEC="$PWD" sh install.sh
+        with:
+          fetch-depth: 0     # uv clones this checkout, which a shallow one cannot serve
+      # the installer's own path: the newest release of a repository, here this commit as a release above any real one
+      - run: git tag v999.0.0 && FREEHAND_INSTALL_REPO="file://$PWD" sh install.sh
       - run: ~/.local/bin/min --version
 

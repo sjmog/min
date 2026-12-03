@@ -23,7 +23,7 @@ min sessions         # list (--all), `sessions export <id> [-o page.html]`, `ses
 min stats            # token use over the last 7 days, next to Codex and Claude Code from their local logs
 min doctor           # offline environment and security self-check (no API calls)
 min gc               # reclaim disk space under ~/.freehand (--days 30, --dry-run)
-min update           # upgrade with whichever tool installed Freehand
+min update           # upgrade now, with whichever tool installed min
 ```
 
 Without a ChatGPT sign-in, the OpenAI API key is used: `OPENAI_API_KEY`, or the one saved with

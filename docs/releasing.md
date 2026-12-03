@@ -1,12 +1,13 @@
-# Releasing Freehand
+# Releasing min
 
-## Required checks
+min ships as releases: tags `vX.Y.Z` on github.com/sjmog/min. `install.sh` installs the newest one, and every
+running min installs it within the hour and goes on in it once it is idle. Merging to `main` reaches nobody until a
+release is tagged; a tag cannot be moved or deleted once pushed (the "Protect release tags" ruleset), so what a
+release is stays what was tested.
 
-The tag-triggered PyPI release calls [the shared CI workflow](../.github/workflows/ci.yml) from the selected release
-commit. Publishing jobs use `needs: checks`, so a failed or cancelled check prevents publication. They do not reuse a
-green result from a different commit on `main`.
+## Checks
 
-The shared checks include:
+A release is a commit on `main`, so it has passed the pull request checks in [ci.yml](../.github/workflows/ci.yml):
 
 - macOS and Linux on Python 3.10 and 3.14: Python lint, offline tests and a Linux wheel build;
 - standard-library runtime imports on Python 3.9;
@@ -19,15 +20,10 @@ are a separate, optional nightly workflow and are not release gates.
 
 - CLI: macOS and Linux, including Linux under WSL2. Native Windows: **coming soon**.
 
-## Before publishing
+## Making a release
 
-1. Confirm the applicable Microsoft open-source, security, third-party and branding approvals with the maintainers.
-2. Review the release diff, update the changelog and keep the CLI and runtime versions aligned.
-3. In repository settings, configure the PyPI trusted publisher for `release.yml` and the `pypi` environment;
-   restrict release-tag creation and configure any required environment reviewers. These settings are not created
-   by the workflow files.
-4. For PyPI, push the matching `vX.Y.Z` tag only when publication is intended. The workflow re-runs the shared
-   checks, verifies the tag against the package version, builds and publishes.
-5. On a clean target machine, verify installation, sign-in, a small task, interrupt/resume and uninstall.
-
-Do not treat local partial test results as a substitute for the complete release checks.
+1. In a pull request, set the version in both places (`__version__` in `src/freehand/__init__.py` and `VERSION` in
+   `src/freehand/runtime/agent.py`) and move the changelog's "Unreleased" entries under it. Merge it.
+2. Install `main` on a clean machine and check sign-in, a small task, interrupt/resume and uninstall:
+   `uv tool install --force git+https://github.com/sjmog/min`.
+3. Tag the merge and push the tag: `git tag vX.Y.Z origin/main && git push origin vX.Y.Z`.

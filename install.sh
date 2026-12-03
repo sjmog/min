@@ -3,11 +3,16 @@
 #
 #   curl -LsSf https://raw.githubusercontent.com/sjmog/min/main/install.sh | sh
 #
-# min is built from its source on GitHub; it is not published on PyPI yet. FREEHAND_INSTALL_SPEC picks something
-# else to install, for example a local checkout. Run it again, or `min update`, to upgrade.
+# min is built from its newest release (a tag vX.Y.Z) on GitHub, and keeps itself up to date with its releases.
+# FREEHAND_INSTALL_REPO installs the newest release of another repository instead, such as a local clone.
 set -eu
 
-spec="${FREEHAND_INSTALL_SPEC:-git+https://github.com/sjmog/min}"
+repo="${FREEHAND_INSTALL_REPO:-https://github.com/sjmog/min}"
+command -v git >/dev/null 2>&1 || { echo "error: min is installed from its repository with git; install git" >&2; exit 1; }
+release="$(git ls-remote --tags --refs --sort=-v:refname "$repo" 'v*' | sed 's#.*refs/tags/##' \
+    | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)" || true
+[ -n "$release" ] || { echo "error: no release of min found at $repo" >&2; exit 1; }
+spec="git+$repo@$release"
 caller_path="$PATH"     # the PATH of the shell that ran this, which is where `min` is typed next
 
 if ! command -v uv >/dev/null 2>&1; then
@@ -25,7 +30,8 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 
 # Before the package was called min it was freehand-ai, which also installed `min`: two tools cannot both have it
-if uv tool list 2>/dev/null | awk '/^[^-]/ { tool = $1 } tool == "freehand-ai" && $0 == "- min" { found = 1 } END { exit !found }'; then
+if uv tool list 2>/dev/null \
+        | awk '/^[^-]/ { tool = $1 } tool == "freehand-ai" && $0 == "- min" { found = 1 } END { exit !found }'; then
     uv tool uninstall freehand-ai
 fi
 uv tool install --upgrade --python 3.12 "$spec"     # warns, with the fix, if the command directory is not on PATH

@@ -8,14 +8,20 @@ All notable changes to Freehand are recorded here. The format follows
 
 ### Changed
 - The command is now `min` (was `freehand`): `min login`, `min -c`. The package, `FREEHAND_HOME` and
-  `~/.freehand` keep their names. Re-run `install.sh` or `min update` after upgrading; the old command is removed.
+  `~/.freehand` keep their names. Re-run `install.sh` after upgrading; the old command is removed.
 - min installs and updates from github.com/sjmog/min (`install.sh`, `min update`), as the package `min` (was
   `freehand-ai`). An install from before this needs `install.sh` once more, which replaces it.
 - The terminal starts on an empty input with no model: a message says to choose one with `/model`, which lists a
   model of each service and signs in to the one picked. There is no welcome banner, and no sign-in list at the start.
 
+### Added
+- min updates itself to its releases (tags `vX.Y.Z`): a newer one is installed in the background (checked hourly),
+  and the terminal goes on in it, with the same session, once it has been idle for a minute. `install.sh` and
+  `min update` install the newest release. `"auto_update": false` in `config.json` turns it off.
+
 ### Removed
 - The browser interface (`min web`) and the desktop app: min is the terminal agent only.
+- The PyPI release workflow: min ships as tagged releases on GitHub (see docs/releasing.md).
 
 ## [0.1.0] - 2026-12-01
 

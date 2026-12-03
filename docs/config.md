@@ -197,6 +197,7 @@ See [Trust and permissions](usage.md#trust-and-permissions).
 | `show_thinking` | `titles`, `full`, `off` | `titles` | `/thinking` |
 | `context_bar` | `line`, `wide`, `block` | `wide` | the shape of the context bar in the footer |
 | `notify` | `bell`, `system`, `off` | `bell` | what happens when a turn longer than 30 seconds ends |
+| `auto_update` | `true`, `false` | `true` | checks hourly for a newer release (a tag `vX.Y.Z` of the repository min was installed from, with `git ls-remote`), installs it in the background, and goes on in it, with the same session, once nothing has been typed and no turn has run for a minute |
 | `session_titles` | `auto`, `off` | `auto` | `auto` names a session after its first exchange, with one small call to its model (low effort, not counted in its cost); `off` keeps the first line of your first message. A name you give is never replaced |
 
 ## A session's own `config.json`
@@ -214,7 +215,7 @@ one session only.
 | `FREEHAND_HOME` | where all of the above lives, instead of `~/.freehand` |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | API keys; any other name can be set with `api_key_env` |
 | `VISUAL`, `EDITOR` | the editor `/context` and Ctrl-G open |
-| `FREEHAND_INSTALL_SPEC` | for `install.sh`: what to install instead of the GitHub source, such as a local checkout |
+| `FREEHAND_INSTALL_REPO` | for `install.sh`: the repository whose newest release to install, instead of github.com/sjmog/min (such as `file:///path/to/a/clone`) |
 
 An entry of `mcp_servers` is `{"command": "...", "args": [...], "env": {...}}` for a server started as a process,
 or `{"url": "...", "headers": {...}}` for one over HTTP. `${NAME}` in `env` and `headers` values is read from the

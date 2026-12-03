@@ -18,8 +18,6 @@ from freehand.runtime import agent as runtime
 from freehand.runtime import auth, providers
 
 PROMPT = Path(__file__).resolve().parent / "prompt.md"
-DIST = "min"                        # the distribution name, as uv and pipx know it
-SOURCE = "git+https://github.com/sjmog/min"     # where install.sh builds it from; not on PyPI yet
 CHECK_MODEL = "gpt-6.1-sol"          # live checks use this model by default, not the benchmark model (gpt-6-astra)
 # `min login <service>` saves an API key under the variable the provider reads it from.
 KEY_SERVICES = {
@@ -918,29 +916,25 @@ def cmd_stats(args: argparse.Namespace) -> int:
     return 0
 
 
-def update_command(prefix: Path, package_file: Path) -> list[str] | None:
-    """How to upgrade this installation, judged by what installed it; None for a source checkout."""
-    if "site-packages" not in package_file.resolve().parts:
-        return None
-    if (prefix / "uv-receipt.toml").exists():
-        return ["uv", "tool", "upgrade", DIST]
-    if (prefix / "pipx_metadata.json").exists():
-        return ["pipx", "upgrade", DIST]
-    # pip keeps an installation from a Git URL whose version has not changed, which is most new commits
-    return [sys.executable, "-m", "pip", "install", "--upgrade", "--force-reinstall", SOURCE]
-
-
 def cmd_update(args: argparse.Namespace) -> int:
+    """The newest release, installed with the tool that installed min."""
     import freehand
-    cmd = update_command(Path(sys.prefix), Path(freehand.__file__))
-    if cmd is None:
-        print(f"Freehand {__version__} runs from a source checkout at {Path(freehand.__file__).resolve().parents[2]}; "
+    from freehand import updates
+    install = updates.installer()
+    if install is None:
+        print(f"min {__version__} runs from a source checkout at {Path(freehand.__file__).resolve().parents[2]}; "
               "update it with git pull.")
         return 0
-    if not shutil.which(cmd[0]) and not Path(cmd[0]).is_absolute():
-        print(f"Freehand was installed with {cmd[0]}, which is not on PATH. Run: {' '.join(cmd)}", file=sys.stderr)
+    repository = (updates.installed_from() or (updates.SOURCE,))[0]
+    release = updates.newest_release(repository)
+    if release is None:
+        print(f"No release of min found at {repository} (is git installed, and the network there?).", file=sys.stderr)
         return 1
-    print(f"Freehand {__version__}: {' '.join(cmd)}")
+    cmd = [*install, f"git+{repository}@{release}"]
+    if not shutil.which(cmd[0]) and not Path(cmd[0]).is_absolute():
+        print(f"min was installed with {cmd[0]}, which is not on PATH. Run: {' '.join(cmd)}", file=sys.stderr)
+        return 1
+    print(f"min {__version__} → {release}: {' '.join(cmd)}")
     return subprocess.call(cmd)
 
 

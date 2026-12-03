@@ -38,7 +38,7 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
-from freehand import __version__, cli, export, hooks, inputs, meter, session, style, tui, usercommands
+from freehand import __version__, cli, export, hooks, inputs, meter, session, style, tui, updates, usercommands
 from freehand.runtime import auth, providers
 from freehand.runtime.agent import Agent, Cancelled, SessionBusy, image_mime, image_part, plan_signs
 from freehand.snapshots import SnapshotError, Snapshots
@@ -1224,6 +1224,8 @@ class Interactive:
         self.prefill = ""
         self.model_cache: dict[tuple[Any, Any], list[str]] = {}
         self.resumed = False
+        self.updated: str | None = None          # the commit of a newer min, installed and waiting
+        self.going_on = False                    # this one ended so that the newer one goes on
         self.context_estimate: tuple[float, Any] | None = None
         self.hold_lock = threading.RLock()
         self.held: list[tuple[str, dict[str, Any]]] | None = None   # events printed after the stage's line
@@ -1463,6 +1465,8 @@ class Interactive:
             self.c.file.flush()
         if self.resumed and self.agent.items:
             self.replay()
+        if os.environ.get("FREEHAND_UPDATED_TO"):
+            self.renderer.notice(f"Updated min to {os.environ.pop('FREEHAND_UPDATED_TO')[:7]}")
 
     def replay(self, resumed: bool = True, every: bool = False) -> None:
         """The conversation so far, drawn as it looked live: each turn closed by its receipt ("Worked for …", as
@@ -1521,10 +1525,15 @@ class Interactive:
         warm_models(self.agent.cfg)                  # /model and Alt-P then open at once
         self.prompt = self.make_prompt()
         threading.Thread(target=self.follow_output, name="freehand-follow", daemon=True).start()
+        running = updates.installed_from()
+        if running and session.load_settings().get("auto_update", True) is not False:
+            threading.Thread(target=self.update_when_idle, args=(running[2],), name="freehand-update", daemon=True).start()
         try:
             return self.loop(patch_stdout)
         finally:
-            if self.log is not None:
+            if self.going_on:                       # the new min draws the session again
+                self.go_on_in_update()
+            elif self.log is not None:
                 # prompt_toolkit turns line wrapping off while it draws and back on only in a "done" frame, which
                 # hold_screen skips; left off, every long line in the shell afterwards is cut at the edge.
                 sys.stdout.write("\x1b[?1049l\x1b[?7h\x1b[?25h")
@@ -1534,6 +1543,36 @@ class Interactive:
                     sys.stdout.write(line.rsplit("\r", 1)[-1] + "\x1b[0m\n")
                 sys.stdout.flush()
                 Console(highlight=False).print(Text(self.goodbye(), style="dim"), soft_wrap=True)
+
+    def update_when_idle(self, running: str) -> None:
+        """Installs a newer release in the background (checked hourly), then, once nothing has been typed and no turn
+        has run for a minute, ends this one so that the new one goes on with the session."""
+        while not self.updated:
+            self.updated = updates.newer_than(running)
+            if not self.updated:
+                time.sleep(updates.CHECK_EVERY_S)
+        while True:
+            if self.prompt is not None:
+                self.prompt.end_when_idle(tui.UPDATE)
+            time.sleep(1)
+
+    def go_on_in_update(self) -> None:
+        """The new min, on this session. Should it fail to start, the shell is left as it was before min started."""
+        assert self.updated
+        self._wait_snapshot()                          # its messages.json is written when it ends
+        sys.stdout.write(("\x1b[?1049l" if self.log is not None else "") + "\x1b[?7h\x1b[?25h")
+        sys.stdout.flush()
+        os.environ["FREEHAND_UPDATED_TO"] = self.updated
+        model, effort = self.agent.cfg.get("model"), self.agent.cfg.get("reasoning_effort")
+        try:
+            os.chdir(self.cwd)                         # where /resume took this session, the folder it works in
+            # the min command, not `python -m`, which would import a project's own json.py or token.py first
+            os.execv(sys.argv[0], [sys.argv[0], "--resume", self.dir.name,
+                                   *(["--model", str(model)] if model else []),
+                                   *(["--effort", str(effort)] if effort else [])])
+        except OSError:
+            os.environ.pop("FREEHAND_UPDATED_TO")
+            print(f"min could not restart after updating; min --resume {self.dir.name} goes on")
 
     def goodbye(self) -> str:
         """The line left in the terminal: what the session used, and how to come back to it."""
@@ -1575,6 +1614,9 @@ class Interactive:
                 if text == tui.HISTORY:
                     self.search_history()
                     continue
+                if text == tui.UPDATE:
+                    self.going_on = True
+                    break
                 if text == tui.MODEL:                   # Alt-P
                     self.prefill = self.prompt.left
                     self.handle("/model")
@@ -1592,7 +1634,7 @@ class Interactive:
                     self.worker.join(30)
             self.wait_stage(cut=True)
             self.release()
-        if self.log is None:
+        if self.log is None and not self.going_on:
             self.renderer.notice("Session saved · min -c resumes it here")
         return 0
 
@@ -1913,7 +1955,7 @@ class Interactive:
         path = self.dir / "config.json"
         cfg = json.loads(path.read_text(encoding="utf-8"))
         cfg[key] = value
-        path.write_text(json.dumps(cfg, indent=1) + "\n", encoding="utf-8")
+        session.write_json(path, cfg)
 
     def set_config(self, key: str, value: Any) -> None:
         self.set_session_config(key, value)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import stat
 import threading
 import time
@@ -22,7 +23,7 @@ from rich.text import Text
 
 from fakes import FakeResponses, call, say
 from repl_driver import Driver, wait_until
-from freehand import meter, session, style, tui, ui
+from freehand import meter, session, style, tui, ui, updates
 from freehand.runtime import auth, providers
 
 DARK, LIGHT = style.PALETTES["dark"], style.PALETTES["light"]
@@ -568,6 +569,31 @@ def test_diff_shows_what_the_files_changed_since_the_last_message(tmp_path):
     assert "  +notes" in lines and "index " not in "\n".join(lines) and "+++" not in "\n".join(lines)
     assert (work / "main.py").read_text() == "print('hello')\nprint('bye')\n"         # looking changes nothing
 
+
+def test_a_newer_min_goes_on_with_the_session_once_nothing_is_typed(tmp_path, monkeypatch):
+    installed = threading.Event()
+    monkeypatch.setattr(updates, "installed_from", lambda: ("https://example.com/min", "v0.1.0", "0a1b2c3d4e"))
+    monkeypatch.setattr(updates, "newer_than", lambda running: installed.wait() and "4f1c2e9a7b")
+    monkeypatch.setattr(tui, "IDLE_S", 1.0)
+    went_on = []
+    monkeypatch.setattr(os, "execv", lambda path, argv: went_on.append(argv))
+    d = session.create(tmp_path, interactive=True)
+    drv = Driver(d, tmp_path)
+    drv.send("half a thought")
+    wait_until(lambda: drv.app.prompt.buffer.text == "half a thought", what="the typing")
+    installed.set()                                   # installed while something is typed: it waits
+    time.sleep(2.5)
+    assert not went_on and drv.app.prompt.app.is_running
+    drv.send("\x15")                                   # Ctrl-U: the input is empty again
+    time.sleep(0.4)
+    assert not went_on                                 # a key was just pressed: it waits for IDLE_S without one
+    wait_until(lambda: went_on, what="the newer min")
+    drv.thread.join(20)
+    cfg = drv.app.agent.cfg                            # what it ran with, kept though the session's own file differs
+    assert went_on[0][1:] == ["--resume", d.name, "--model", cfg["model"], "--effort", cfg["reasoning_effort"]]
+    assert drv.rc == 0
+    assert os.environ.pop("FREEHAND_UPDATED_TO") == "4f1c2e9a7b"
+    assert "Session saved" not in drv.out
 
 def test_copy_puts_the_models_last_reply_on_the_clipboard(tmp_path, monkeypatch):
     copied = []
