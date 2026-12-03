@@ -7,6 +7,9 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 ## Unreleased
 
 ### Changed
+- min is called min everywhere it names itself: the ChatGPT sign-in page ("sign in to min" for a first
+  sign-in), messages, notifications, exports, MCP servers' client name, `min check` and the docs. `~/.freehand`,
+  `FREEHAND_HOME` and the `freehand` Python package keep their names. The Harbor adapter is `MinAgent`.
 - Nothing under the input: no model, context bar, cost or "? for shortcuts". A line shows there only for what is
   going on right now (a search, vim's normal mode, shell mode, something just said). `/status` says the model,
   context and cost; `?` on an empty input and `/help` list the shortcuts.

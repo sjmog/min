@@ -1,4 +1,4 @@
-"""Token use over a period: Freehand sessions, and for comparison Codex and Claude Code from their local logs.
+"""Token use over a period: sessions run with min, and for comparison Codex and Claude Code from their local logs.
 
 Codex: ~/.codex/sessions/**/rollout-*.jsonl, the last `token_count` event of each rollout (cumulative usage; input
 includes cached). Claude Code: ~/.claude/projects/*/*.jsonl, assistant entries' `message.usage`, deduplicated by
@@ -76,7 +76,7 @@ def freehand(since: float, by: dict[str, Totals]) -> None:
         except (OSError, ValueError):
             model = None
         cost = float(m.get("cost_usd") or 0) if m.get("cost_known", True) else None
-        by.setdefault(f"Freehand|{model}", Totals()).add(
+        by.setdefault(f"min|{model}", Totals()).add(
             s["id"], model, int(m.get("model_calls") or 0), int(m.get("input_tokens") or 0),
             int(m.get("cached_tokens") or 0), int(m.get("cache_write_tokens") or 0), int(m.get("output_tokens") or 0), cost)
 

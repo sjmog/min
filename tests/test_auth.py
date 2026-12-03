@@ -47,7 +47,7 @@ def test_first_sign_in_registers_and_stores_credentials_privately(fake_auth, iso
 
     assert first and acct["client_id"] == "oaiapp_test" and acct["email"] == "dev@example.com"
     assert acct["plan_usage"] is True and store.has_login()
-    assert seen["client_id"] == "dynamic_agent_client" and seen["agent_name_hint"] == "Freehand"
+    assert seen["client_id"] == "dynamic_agent_client" and seen["agent_name_hint"] == "min"
     assert seen["ext_agent_host_id"].startswith("urn:uuid:") and seen["ext_agent_host_id"] == store.host_id()
     assert seen["scope"].split() == ["openid", "profile", "email", "offline_access", "resource.invoke",
                                      "chatgpt.tokens.use.direct"]

@@ -1,6 +1,6 @@
 # Configuration
 
-Freehand keeps everything under `~/.freehand/` (or `$FREEHAND_HOME`).
+min keeps everything under `~/.freehand/` (or `$FREEHAND_HOME`).
 
 | Path | Contents |
 |---|---|
@@ -17,7 +17,7 @@ Freehand keeps everything under `~/.freehand/` (or `$FREEHAND_HOME`).
 One JSON object. Every key is optional. Slash commands write some of them (`/model`, `/effort`, `/theme`,
 `/thinking`), and so does the question about trusting a folder.
 
-A file that is not valid JSON stops Freehand at startup with the line and column of the mistake. It is never
+A file that is not valid JSON stops min at startup with the line and column of the mistake. It is never
 replaced by defaults and never written over.
 
 ### Model and provider
@@ -64,7 +64,7 @@ errors keep the provider's details.
 
 ### Reasoning effort
 
-For providers with an effort field, Freehand sends the selected `reasoning_effort` unchanged. It does not
+For providers with an effort field, min sends the selected `reasoning_effort` unchanged. It does not
 upgrade or downgrade levels to fit a model. An unsupported level can return a provider error; choose a supported
 level explicitly. Provider-specific field names still differ. Models with only a thinking on/off switch do not
 have a numeric or named effort control. For Chat Completions, `request_extra` remains an explicit wire override.
@@ -97,7 +97,7 @@ When disabled, neither the extra prompt nor new reminders are added; earlier con
 
 ### Optional context compaction
 
-Context remains model-managed by default: Freehand does not summarize or remove history automatically.
+Context remains model-managed by default: min does not summarize or remove history automatically.
 To opt into rolling automatic summaries, add this object to `~/.freehand/config.json` for new sessions:
 
 ```json
@@ -123,7 +123,7 @@ When a context window is known, the effective threshold is the smaller of `thres
 `context_window - reserve_tokens`. Without a known window, set an explicit threshold. The check runs before
 ordinary model requests; it triggers when context **exceeds** the threshold, not at a fixed percentage. The last
 successful request's token usage plus estimates for subsequent messages is preferred; after edits or a model
-switch, Freehand falls back to approximate character-based counting. This is not a precise tokenizer or a
+switch, min falls back to approximate character-based counting. This is not a precise tokenizer or a
 hard upper bound, especially for images and non-English text. Use enough headroom for your workload.
 
 The current model and provider generate a structured summary of older messages, updating any previous summary.
@@ -175,7 +175,7 @@ runs (unless `shell_environment_policy` leaves it out). `min status` shows which
 
 ### Commands, trust and hooks
 
-Freehand has no sandbox: commands run with your account's permissions. See the
+min has no sandbox: commands run with your account's permissions. See the
 [security model](security.md).
 
 | Key | Values | Default | Meaning |
@@ -223,6 +223,6 @@ environment at each call.
 
 ## There is no project configuration
 
-A repository cannot change Freehand's settings: a file in it could point requests (and your key) at another
+A repository cannot change min's settings: a file in it could point requests (and your key) at another
 server, add a hook, or add an MCP server. What a repository can give the model is instructions
 (`AGENTS.md`) and skills, and only in a folder you trust.

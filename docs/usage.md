@@ -43,7 +43,7 @@ including a gateway or a local server.
 
 Claude subscriptions cannot be used; Claude models need an API key.
 
-Choose a frontier model, such as GPT-6-astra, Claude Opus 5.5 or Gemini 4 Carbon. Freehand leaves the decisions to the
+Choose a frontier model, such as GPT-6-astra, Claude Opus 5.5 or Gemini 4 Carbon. min leaves the decisions to the
 model; with lower-tier models (GPT-6 Sol, Claude Sonnet 5.5, DeepSeek V4.1 Flash) the paper found each model's
 first-party harness scoring higher.
 
@@ -108,7 +108,7 @@ sharing.
 | `/logout` | remove the ChatGPT sign-in or a saved key; asks which when there are several |
 | `/help`, `/quit` (or `/exit`) | commands by group and the keys; leave |
 
-A word after `/` that is no command is not sent to the model: Freehand says so and offers the closest one.
+A word after `/` that is no command is not sent to the model: min says so and offers the closest one.
 
 A turn longer than 30 seconds rings the terminal bell when it ends; set `"notify": "system"` (macOS notification) or
 `"off"` in `~/.freehand/config.json`.
@@ -133,7 +133,7 @@ description: Cut a release: bump the version, tag, build, publish.
 1. ...
 ```
 
-Freehand looks in `~/.freehand/skills/`, and in a folder you trust also in `.agents/skills/` and
+min looks in `~/.freehand/skills/`, and in a folder you trust also in `.agents/skills/` and
 `.freehand/skills/` of the repository and of the current directory. The model is told each skill's name,
 description and path, and reads the file itself when a task matches; nothing of a skill is in the context until
 then. `min skills` (or `/skills`) lists what a session is told about. Without skills the first message is what
@@ -144,11 +144,11 @@ it was. `/NAME` (a skill's name) asks the model to use that skill.
 A Markdown file in `~/.freehand/commands/` (and, in a folder you trust, in `.freehand/commands/` of the repository)
 is a command named after it: `/fix-issue 42` sends the text of `fix-issue.md`,
 with `42` put in at `$ARGUMENTS` (or after the text). A `description:` between `---` lines at the top is shown in
-the `/` menu. It sends a message as you would type it; Freehand's own commands keep their names.
+the `/` menu. It sends a message as you would type it; min's own commands keep their names.
 
 ## MCP servers
 
-Freehand gives the model one tool, bash, and MCP does not change that: a server is reached with a command.
+min gives the model one tool, bash, and MCP does not change that: a server is reached with a command.
 
 ```bash
 min mcp add files -- npx -y @modelcontextprotocol/server-filesystem ~/notes   # a server started as a process
@@ -200,10 +200,10 @@ change it, so ignore what you do not know.
 
 ## Trust and permissions
 
-Freehand has no sandbox and does not ask before a command runs. Every command the model runs, and every MCP server it
+min has no sandbox and does not ask before a command runs. Every command the model runs, and every MCP server it
 calls, does whatever your account can do: read and write any of your files, use the network, push with your git
-credentials. That is by design: you draw the boundary around Freehand, not inside it. For a repository or a task
-you do not trust, run Freehand in a container or a VM ([container.md](container.md) has a ready setup).
+credentials. That is by design: you draw the boundary around min, not inside it. For a repository or a task
+you do not trust, run min in a container or a VM ([container.md](container.md) has a ready setup).
 
 The first interactive start in a folder asks whether you trust it; the answer is kept per repository under `projects`
 in `~/.freehand/config.json`. Trust decides one thing: whether the folder's `AGENTS.md` (or `CLAUDE.md`) and its

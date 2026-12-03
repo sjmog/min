@@ -817,7 +817,7 @@ class InputArea:
 
         expand = getattr(self.host, "expand_pastes", lambda text: text)
         text = expand(self.buffer.text)
-        fd, path = tempfile.mkstemp(prefix="freehand-", suffix=".md")
+        fd, path = tempfile.mkstemp(prefix="min-", suffix=".md")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(text)
         argv = editor_command(path, text)
