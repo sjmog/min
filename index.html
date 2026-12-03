@@ -71,6 +71,15 @@
       line-height: 1.5;
     }
 
+    /* The curl line is a few characters wider than the page column; let only this box grow past it. */
+    @media (min-width: 52rem) {
+      .install pre {
+        margin-left: -4ch;
+        margin-right: -4ch;
+        white-space: pre;
+      }
+    }
+
     code {
       font-family: inherit;
     }
