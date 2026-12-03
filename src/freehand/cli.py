@@ -110,11 +110,20 @@ def save_key(label: str, provider: str | None, name: str, key: str, default: boo
     current = settings.get("provider") or providers.RESPONSES
     same_service = current == provider and all(settings.get(k) == v for k, v in extra.items() if k != "model")
     if default or (not same_service and not others):                # the only credential there is: use it
-        dropped = session.set_default_provider(provider, extra)
+        dropped = use_service(provider, service)
         said.append(f"New sessions use {label}" + (f" (removed the previous provider's {', '.join(dropped)} from "
                                                    f"{session.settings_path()})." if dropped else "."))
         return said, False
     return said, not same_service
+
+
+def use_service(provider: str, service: str | None) -> list[str]:
+    """Make new sessions use *provider*, with the preset of *service* for a service reached through openai-chat.
+    Returns the previous provider's settings it removed."""
+    from freehand import session
+    preset = session.SERVICES.get(service or "") or {}
+    extra = {k: preset[k] for k in ("api_base", "api_key_env", "model") if k in preset and provider == providers.CHAT}
+    return session.set_default_provider(provider, extra)
 
 
 def login_key(args: argparse.Namespace, label: str, provider: str | None, name: str) -> int:

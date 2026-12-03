@@ -2217,7 +2217,7 @@ class Interactive:
         elif cmd == "/help":
             self.help()
         elif cmd == "/model":
-            if not arg and session.credentials_problem(self.agent.cfg):
+            if not arg and (not self.agent.cfg.get("model") or session.credentials_problem(self.agent.cfg)):
                 arg = self.sign_in_for_model()
             elif not arg:
                 models = self.models()
@@ -2436,19 +2436,24 @@ class Interactive:
         return ready
 
     def sign_in_for_model(self) -> str:
-        """Before a sign-in /model offers a model of each service: the one picked is signed in to, and returned."""
+        """Until a model is chosen /model offers a model of each service. The one picked is signed in to unless there is
+        a sign-in or key for it already, the session moves to its service, and it is returned."""
         rows = [(session.DEFAULT_MODEL, "your ChatGPT plan · opens the browser")] + [
             (s.get("model") or session.DEFAULT_MODELS[s["provider"]], f"{s['label']} API key")
             for s in session.SERVICES.values()]
         pick = self.select("Model", rows,
-                           subtitle="You sign in to its service next; /model lists all of its models after.")
+                           subtitle="You sign in to its service next if you have not; /model lists all of its "
+                                    "models after.")
         if pick is None:
             return ""
-        if pick == 0:
+        service = "openai" if pick == 0 else list(session.SERVICES)[pick - 1]
+        if pick == 0 and not auth.Store().has_login():
             self.login_chatgpt()
+        elif pick and not providers.api_key(session.SERVICES[service]["api_key_env"]):
+            self.login_key(service, default=True)
         else:
-            self.login_key(list(session.SERVICES)[pick - 1], default=True)
-        return rows[pick][0] if self.adopt_credentials() else ""
+            cli.use_service(session.SERVICES[service]["provider"], service)
+        return rows[pick][0] if self.adopt_credentials(switch=True) else ""
 
     def login_chatgpt(self) -> None:
         store = auth.Store()
@@ -2507,18 +2512,16 @@ class Interactive:
                 ("Yes", f"new sessions use {label} and its models"),
                 ("No", f"keep the provider you have; `min --provider {provider}` uses this key")],
                 filterable=False) == 0:
-            preset = session.SERVICES.get(service) or {}
-            extra = {k: preset[k] for k in ("api_base", "api_key_env", "model")
-                     if k in preset and provider == providers.CHAT}
-            dropped = session.set_default_provider(str(provider), extra)
+            dropped = cli.use_service(str(provider), service)
             where = short_path(session.settings_path())
             gone = f" (removed the previous provider's {', '.join(dropped)} from {where})" if dropped else ""
             self.say(f"New sessions use {label}{gone}.", "dim")
 
-    def adopt_credentials(self) -> bool:
+    def adopt_credentials(self, switch: bool = False) -> bool:
         """After a sign-in: can this session use it? One that has not said anything yet and was made for another
-        provider gives way to a session for the provider new sessions now use, in the same folder."""
-        if session.credentials_problem(self.agent.cfg) is None:
+        provider gives way to a session for the provider new sessions now use, in the same folder; with *switch*
+        even when it could sign its requests already (a model of another service was picked)."""
+        if not switch and session.credentials_problem(self.agent.cfg) is None:
             return True
         if self.agent.items or self.busy:
             return False

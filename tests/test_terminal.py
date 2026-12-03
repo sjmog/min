@@ -127,6 +127,22 @@ def test_a_first_start_is_an_empty_input_and_the_model_picked_is_signed_in_to(tm
     drv.quit()
 
 
+def test_the_first_model_is_picked_from_the_list_even_with_keys_already_set(tmp_path, isolated_home, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-from-the-shell")        # a key for the default service is no choice
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-from-the-shell")
+    first = session.create(tmp_path, interactive=True, default_model=False)
+    drv = Session(first, tmp_path)
+    drv.back()
+    drv.send("/model\r")
+    drv.asked("Model")
+    drv.send("\x1b[B\x1b[B\r")                                    # claude-opus-5-5 · Anthropic API key
+    drv.back()                                                    # its key is there: not asked for again
+    assert "Anthropic API key saved" not in drv.out
+    cfg = drv.app.agent.cfg
+    assert (cfg["provider"], cfg["model"]) == ("anthropic", "claude-opus-5-5")
+    drv.quit()
+
+
 # ---- what a turn leaves on screen -------------------------------------------------------------------------------- #
 def renderer(width=100, **kw):
     buf = io.StringIO()
