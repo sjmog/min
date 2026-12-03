@@ -377,7 +377,8 @@ class ScreenLog:
         return textwrap.dedent("\n".join(out)) if len(out) > 1 else "\n".join(out)
 
     def window(self) -> Window:
-        return Window(LogControl(self), wrap_lines=False)
+        # as tall as what it holds: the activity line and the input stay just under the last line said
+        return Window(LogControl(self), wrap_lines=False, dont_extend_height=True)
 
 
 def cells(text: str, start: int, end: int) -> str:
@@ -497,6 +498,11 @@ class LogControl(UIControl):
             self.log.on_width(width)
         lines = self.log.view(height)
         return UIContent(get_line=lambda i: lines[i], line_count=len(lines))
+
+    def preferred_height(self, width: int, max_available_height: int, wrap_lines: bool,
+                         get_line_prefix: Any) -> int:
+        with self.log.lock:
+            return self.log._count()
 
     def mouse_handler(self, mouse_event: MouseEvent) -> Any:
         kind, at = mouse_event.event_type, mouse_event.position
@@ -717,7 +723,8 @@ class InputArea:
         self.slam: meter.Slam | None = None
         self.bar_kind = "wide"                             # meter.KINDS
         self.log = log
-        self.app = Application(layout=Layout(self._layout() if log is None else HSplit([log.window(), self._layout()]),
+        screen = self._layout() if log is None else HSplit([log.window(), self._layout(), Window()])
+        self.app = Application(layout=Layout(screen,
                                              focused_element=self.input_window),
                                key_bindings=self._bindings(), style=style, erase_when_done=log is None,
                                full_screen=log is not None, refresh_interval=0.12, input=input, output=output,
@@ -1021,16 +1028,19 @@ class InputArea:
         def _(event: Any) -> None:
             self._accept_menu()
 
-        # with messages queued while the model works, ↑ on an empty input takes the last one back
+        # with messages queued while the model works, on an empty input ↑ takes the last one back and Enter sends the
+        # first one into the running turn
         taking = Condition(lambda: self.host.busy and bool(getattr(self.host, "queued", None)))
 
         @kb.add("up", filter=~menu & empty & taking & typing)
         def _(event: Any) -> None:
             text = self.host.take_back()
-            if text is None:
-                self.flash("The model has read it already", 2.0)
-            else:
+            if text is not None:
                 self.buffer.document = Document(text, len(text))
+
+        @kb.add("enter", filter=~menu & empty & taking & typing, eager=True)
+        def _(event: Any) -> None:
+            self.host.send_now()
 
         @kb.add("up", filter=menu & typing)
         @kb.add("c-p", filter=menu & typing)
@@ -1228,6 +1238,12 @@ class InputArea:
         return kb
 
     # ---- layout ------------------------------------------------------------------------------------------------ #
+    def hint(self) -> Fragments:
+        """What an empty input says: nothing, except that a model must be chosen first."""
+        if getattr(self.host, "has_model", lambda: True)():
+            return []
+        return [("class:placeholder", "Choose a model with /model")]
+
     def _layout(self) -> HSplit:
         busy = Condition(lambda: self.host.busy)
         staging = Condition(lambda: self.slam is not None)
@@ -1237,13 +1253,8 @@ class InputArea:
                 return [] if self.shell_mode() else [("class:accent.bold", "› ")]
             return [("", "  ")]
 
-        def placeholder() -> Fragments:
-            if self.host.busy:
-                return [("class:placeholder", "Write to the model; it reads this before its next step")]
-            return [("class:placeholder", "Ask anything · / commands · @ files")]
-
         control = BufferControl(buffer=self.buffer, input_processors=[ConditionalProcessor(
-            AfterInput(placeholder), filter=Condition(lambda: not self.buffer.text)), ShellMark()])
+            AfterInput(self.hint), filter=Condition(lambda: not self.buffer.text)), ShellMark()])
         self.input_window = Window(control, height=Dimension(min=1, max=12), wrap_lines=True,
                                    get_line_prefix=prefix, dont_extend_height=True)
         self.find_window = Window(BufferControl(buffer=self.find), height=1,

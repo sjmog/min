@@ -26,6 +26,17 @@ min has one design rule: **minimal for the model, complete for the human.**
 - Changes to what the model sees (the system prompt in `src/freehand/prompt.md`, the tool descriptions, the status
   line, harness notes) change benchmark behaviour. Such a pull request needs benchmark evidence that it helps.
 
+## Trying a change
+
+`uv run min` runs the checkout. To make the `min` you use every day the checkout, so a change shows the next time
+you start it:
+
+```bash
+uv tool install --force --editable .
+```
+
+An install from a checkout does not update itself; the install command in the README goes back to releases.
+
 ## Pull requests
 
 ```bash

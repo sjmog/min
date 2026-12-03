@@ -8,6 +8,10 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ### Changed
 - The input has a rule only above it; the one below is gone.
+- Messages typed while the model works are queued and go one by one once it is done, images included; Enter on an
+  empty input sends the first one into the running turn.
+- The activity line and the input sit right under the transcript instead of at the bottom of the screen.
+- The input shows no placeholder, except "Choose a model with /model" when there is no model.
 
 ## [0.2.2] - 2026-12-03
 

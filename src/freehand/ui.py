@@ -1176,8 +1176,9 @@ def said_item(provider: str, text: str) -> dict[str, Any] | None:
 
 
 class Interactive:
-    """The input stays at the bottom while the model works in a background thread. Enter while it works sends a
-    message for its next step; Esc or Ctrl-C stops the turn; Ctrl-D quits when idle."""
+    """The input stays at the bottom while the model works in a background thread. Enter while it works queues a
+    message for when it is done (on an empty input, sends one now); Esc or Ctrl-C stops the turn; Ctrl-D quits
+    when idle."""
 
     BUSY_OK = {"/help", "/status", "/usage", "/thinking", "/theme", "/skills", "/diff", "/copy", "/quit", "/vim",
                "/mouse"}
@@ -1215,9 +1216,11 @@ class Interactive:
         self.quit_requested = False
         self.turns_started = 0
         self.turn_t0 = 0.0
-        self.queued: list[str] = []
+        # typed while the model works: (as typed, as the model gets it, images); each goes as the next turn,
+        # or into the running one when sent now
+        self.queued: list[tuple[str, str, list[tuple[str, bytes]]]] = []
         self.queue_lock = threading.RLock()
-        self.sent_as: dict[str, str] = {}       # a queued message as typed -> as the model gets it (@ expanded)
+        self.sent_now: list[tuple[str, str, list[tuple[str, bytes]]]] = []    # in the agent's inbox, not yet read
         self.images: dict[int, tuple[str, bytes]] = {}
         self.image_paths: dict[int, str] = {}          # an image pasted as a file: its path, for the history
         self.pastes: dict[int, str] = {}
@@ -1257,8 +1260,7 @@ class Interactive:
     def observe(self, kind: str, data: dict[str, Any]) -> None:
         if kind == "delivered":
             with self.queue_lock:
-                if self.queued:
-                    self.queued.pop(0)
+                self.sent_now = [q for q in self.sent_now if q[1] != data.get("text")]
         if kind == "model_call":
             self._said, self._said_at = "", len(self.agent.items)
         elif kind == "stream" and data.get("event") == "response.output_text.delta":
@@ -1318,7 +1320,7 @@ class Interactive:
         """While the model works: a dot that breathes in the accent; what the model is doing (the reasoning
         step by its title, writing, running a command) with a band of light running along it; how long the turn
         has taken, how much has streamed and the key that stops it. Under it the command that is running, with its own
-        clock, and the messages waiting for the model's next step."""
+        clock, and the messages queued."""
         r, p, now, width = self.renderer, self.renderer.p, time.time(), self.c.width
         pulse = 0.5 + 0.5 * math.sin(now * 2 * math.pi / meter.BREATH)
         out: tui.Fragments = [(f"fg:{meter.tint(p['dim'], p['accent'], 0.35 + 0.65 * pulse)}", " " + DOT + " ")]
@@ -1345,10 +1347,12 @@ class Interactive:
             for line in [] if r.expanded and self.logc is not None else r.live_tail(TAIL_LINES):
                 out += [("class:rule", "\n" + PIPE + "    "),
                         ("class:dim", tui.fit(plain_line(line), max(width - 8, 12)))]
-        for n, text in enumerate(self.queued):
+        for n, (text, _, _) in enumerate(self.queued):
             first = text.splitlines()[0] if text else ""
-            note = " · at the next step"
-            if n == len(self.queued) - 1 and tui.get_cwidth(first) + len(note) + 26 <= width:   # only where it fits
+            note = " · queued"
+            if n == 0 and tui.get_cwidth(first) + len(note) + 50 <= width:   # only where it fits
+                note += " · enter on an empty input sends it now"
+            elif n == len(self.queued) - 1 and tui.get_cwidth(first) + len(note) + 26 <= width:
                 note += " · ↑ takes it back"
             out += [("class:rule", "\n" + PIPE + "  "), ("class:accent", "↳ "),
                     ("class:dim", tui.fit(first, max(width - 8 - len(note), 12)) + note)]
@@ -1700,14 +1704,8 @@ class Interactive:
         model_text, images, labels, problems = self.compose(model_text or text)
         with self.queue_lock:
             if self.busy:
-                if images:
-                    self.renderer.notice("Images go with a new message once the model is done (esc stops it); your "
-                                         "message is back in the input.", "warn")
-                    self.prefill = text
-                    return None
-                self.queued.append(text)
-                self.sent_as[text] = model_text
-                self.agent.queue_message(model_text)
+                self.queued.append((text, model_text, images))
+                self.refresh()
                 return None
         self.renderer.user(stripped, labels)
         for note in problems:
@@ -1779,14 +1777,14 @@ class Interactive:
                 while message:
                     if not self.send(message, attached):
                         break
-                    attached = []
                     with self.queue_lock:
-                        leftovers = self.agent.take_inbox()   # sent after the model's last step: the next message
-                        if leftovers:
-                            self.queued.clear()
-                    message = "\n\n".join(leftovers) if leftovers else None
-                    if message:
-                        self.renderer.user(message)
+                        self.agent.take_pending()             # sent now, but after the model's last step:
+                        self.queued[:0], self.sent_now = self.sent_now, []    # it goes next
+                        if not self.queued:
+                            break
+                        typed, message, attached = self.queued.pop(0)
+                        self.refresh()
+                    self.renderer.user(typed.strip(), [label for label, _ in attached])
             finally:
                 with self.queue_lock:
                     self.return_pending()
@@ -1799,16 +1797,11 @@ class Interactive:
         self.worker.start()
 
     def return_pending(self) -> None:
-        """A failed or stopped turn must leave no invisible messages for the next request."""
+        """A failed or stopped turn sends nothing more: what was queued goes back in the input."""
         with self.queue_lock:
-            pending = self.agent.take_inbox()
-            queued = list(self.queued)
-            self.queued.clear()
-            restored = []
-            for message in pending:
-                index = next((i for i, text in enumerate(queued) if self.sent_as.get(text, text) == message), None)
-                restored.append(queued.pop(index) if index is not None else message)
-            self.sent_as.clear()
+            self.agent.take_pending()
+            restored = [typed for typed, _, _ in self.sent_now + self.queued]
+            self.sent_now, self.queued = [], []
             if restored:
                 self.renderer.info(Text("Not sent: " + " / ".join(t.splitlines()[0][:60] for t in restored)
                                         + " · back in the input", style="dim"))
@@ -1833,13 +1826,27 @@ class Interactive:
             self.prompt.buffer.history.append_string(left)        # replaced, not lost: ↑ brings it back
         self.prefill = sent[pick] if pick is not None else left
 
+    def has_model(self) -> bool:
+        return bool(self.agent.cfg.get("model"))
+
     def take_back(self) -> str | None:
-        """↑ while the model works: the last queued message back into the input, if the model has not read it."""
+        """↑ while the model works: the last queued message back into the input."""
         with self.queue_lock:
-            if not self.queued or not self.agent.unqueue(self.sent_as.get(self.queued[-1], self.queued[-1])):
+            if not self.queued:
                 return None
             self.refresh()
-            return self.queued.pop()
+            return self.queued.pop()[0]
+
+    def send_now(self) -> None:
+        """Enter on an empty input while the model works: the first queued message goes into the running turn, and
+        the model reads it, images too, before its next step."""
+        with self.queue_lock:
+            if not self.queued:
+                return
+            entry = self.queued.pop(0)
+            self.sent_now.append(entry)
+            self.agent.queue_message(entry[1], [p for p in (image_part(d) for _, d in entry[2]) if p])
+            self.refresh()
 
     def notify(self, elapsed: float, status: str) -> None:
         """After a turn longer than 30 s: the terminal bell, or a macOS notification with "notify": "system"."""
