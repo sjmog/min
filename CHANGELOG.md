@@ -10,6 +10,8 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 - Nothing under the input: no model, context bar, cost or "? for shortcuts". A line shows there only for what is
   going on right now (a search, vim's normal mode, shell mode, something just said). `/status` says the model,
   context and cost; `?` on an empty input and `/help` list the shortcuts.
+- Until a model is chosen, `/model` lists models by name only. A model more than one service serves (gpt-6.1-sol
+  through a ChatGPT plan or an OpenAI key) asks which next.
 
 ## [0.2.1] - 2026-12-03
 
