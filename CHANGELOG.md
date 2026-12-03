@@ -6,6 +6,8 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ## Unreleased
 
+## [0.2.3] - 2026-12-03
+
 ### Changed
 - The input has a rule only above it; the one below is gone.
 - Messages typed while the model works are queued and go one by one once it is done, images included; Enter on an
