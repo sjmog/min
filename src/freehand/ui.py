@@ -1527,7 +1527,7 @@ class Interactive:
         threading.Thread(target=self.follow_output, name="freehand-follow", daemon=True).start()
         running = updates.installed_from()
         if running and session.load_settings().get("auto_update", True) is not False:
-            threading.Thread(target=self.update_when_idle, args=(running[1],), name="freehand-update", daemon=True).start()
+            threading.Thread(target=self.update_when_idle, args=(running[2],), name="freehand-update", daemon=True).start()
         try:
             return self.loop(patch_stdout)
         finally:
@@ -1545,7 +1545,7 @@ class Interactive:
                 Console(highlight=False).print(Text(self.goodbye(), style="dim"), soft_wrap=True)
 
     def update_when_idle(self, running: str) -> None:
-        """Installs a newer min in the background (checked hourly), then, once nothing has been typed and no turn
+        """Installs a newer release in the background (checked hourly), then, once nothing has been typed and no turn
         has run for a minute, ends this one so that the new one goes on with the session."""
         while not self.updated:
             self.updated = updates.newer_than(running)

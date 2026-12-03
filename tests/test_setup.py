@@ -254,22 +254,29 @@ def test_signing_in_over_ssh_says_how_the_browser_gets_back_and_opens_none(monke
     assert cli.remote_sign_in() is None or "container" in cli.remote_sign_in()
 
 
-def test_a_newer_commit_of_the_repository_min_came_from_is_installed(tmp_path, monkeypatch):
-    repo, installed = tmp_path / "min", tmp_path / "installed-commit"
+def test_min_installs_its_newest_release_not_whatever_is_on_main(tmp_path, monkeypatch):
+    repo, installed = tmp_path / "min", tmp_path / "installed"          # installed: "<release> <commit>", as uv records
     git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
            "-c", "core.hooksPath=/dev/null"]
+    commit = lambda message: subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", message], check=True)
+    sha = lambda ref: subprocess.run([*git, "rev-parse", ref], capture_output=True, text=True).stdout.strip()
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
-    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "one"], check=True)
-    head = lambda: subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    installed.write_text(running := head())
-    # as uv would: the repository's newest commit becomes the installed one
-    monkeypatch.setattr(updates, "installed_from", lambda: (repo.as_uri(), installed.read_text().strip()))
-    monkeypatch.setattr(updates, "command", lambda prefix, package_file:
-                        ["sh", "-c", f"git -C '{repo}' rev-parse HEAD > '{installed}'"])
-    assert updates.newer_than(running) is None                                   # already the newest
-    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "two"], check=True)
-    assert updates.newer_than(running) == head() == installed.read_text().strip()
-    monkeypatch.setattr(updates, "command", lambda prefix, package_file: ["false"])
-    assert updates.newer_than(running) == head()             # another window still on the first: it goes on in it too
-    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "three"], check=True)
-    assert updates.newer_than(installed.read_text().strip()) is None             # the install failed: nothing changed
+    commit("one")
+    subprocess.run([*git, "tag", "v0.9.0"], check=True)
+    installed.write_text(f"v0.9.0 {sha('v0.9.0')}")
+    running = sha("v0.9.0")
+    monkeypatch.setattr(updates, "installed_from", lambda: (repo.as_uri(), *installed.read_text().split()))
+    monkeypatch.setattr(updates, "command", lambda repository, release:     # what uv tool install does with the tag
+                        ["sh", "-c", f"echo {release} $(git -C '{repo}' rev-parse {release}) > '{installed}'"])
+    assert updates.newer_than(running) is None                                   # already the newest release
+    commit("merged, not released")
+    assert updates.newer_than(running) is None                                   # main moved on: nobody gets it
+    commit("two")
+    subprocess.run([*git, "tag", "v0.10.0"], check=True)
+    assert updates.newest_release(repo.as_uri()) == "v0.10.0"                    # numbers, not letters: 10 > 9
+    assert updates.newer_than(running) == sha("v0.10.0") and installed.read_text().startswith("v0.10.0 ")
+    monkeypatch.setattr(updates, "command", lambda repository, release: ["false"])
+    assert updates.newer_than(running) == sha("v0.10.0")     # another window still on v0.9.0: it goes on in it too
+    commit("three")
+    subprocess.run([*git, "tag", "v0.10.1"], check=True)
+    assert updates.newer_than(sha("v0.10.0")) is None                            # the install failed: nothing changed

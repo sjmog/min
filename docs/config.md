@@ -197,7 +197,7 @@ See [Trust and permissions](usage.md#trust-and-permissions).
 | `show_thinking` | `titles`, `full`, `off` | `titles` | `/thinking` |
 | `context_bar` | `line`, `wide`, `block` | `wide` | the shape of the context bar in the footer |
 | `notify` | `bell`, `system`, `off` | `bell` | what happens when a turn longer than 30 seconds ends |
-| `auto_update` | `true`, `false` | `true` | checks hourly for a newer commit of the repository min was installed from (`git ls-remote`), installs it in the background, and goes on in it, with the same session, once nothing is typed and no turn runs |
+| `auto_update` | `true`, `false` | `true` | checks hourly for a newer release (a tag `vX.Y.Z` of the repository min was installed from, with `git ls-remote`), installs it in the background, and goes on in it, with the same session, once nothing has been typed and no turn has run for a minute |
 | `session_titles` | `auto`, `off` | `auto` | `auto` names a session after its first exchange, with one small call to its model (low effort, not counted in its cost); `off` keeps the first line of your first message. A name you give is never replaced |
 
 ## A session's own `config.json`

@@ -572,7 +572,7 @@ def test_diff_shows_what_the_files_changed_since_the_last_message(tmp_path):
 
 def test_a_newer_min_goes_on_with_the_session_once_nothing_is_typed(tmp_path, monkeypatch):
     installed = threading.Event()
-    monkeypatch.setattr(updates, "installed_from", lambda: ("https://example.com/min", "0a1b2c3d4e"))
+    monkeypatch.setattr(updates, "installed_from", lambda: ("https://example.com/min", "v0.1.0", "0a1b2c3d4e"))
     monkeypatch.setattr(updates, "newer_than", lambda running: installed.wait() and "4f1c2e9a7b")
     monkeypatch.setattr(tui, "IDLE_S", 1.0)
     went_on = []

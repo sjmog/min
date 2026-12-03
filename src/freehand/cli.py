@@ -917,17 +917,23 @@ def cmd_stats(args: argparse.Namespace) -> int:
 
 
 def cmd_update(args: argparse.Namespace) -> int:
+    """The newest release, installed with the tool that installed min."""
     import freehand
     from freehand import updates
-    cmd = updates.command(Path(sys.prefix), Path(freehand.__file__))
+    repository = (updates.installed_from() or (updates.SOURCE,))[0]
+    release = updates.newest_release(repository)
+    cmd = updates.command(repository, release or "")
     if cmd is None:
-        print(f"Freehand {__version__} runs from a source checkout at {Path(freehand.__file__).resolve().parents[2]}; "
+        print(f"min {__version__} runs from a source checkout at {Path(freehand.__file__).resolve().parents[2]}; "
               "update it with git pull.")
         return 0
-    if not shutil.which(cmd[0]) and not Path(cmd[0]).is_absolute():
-        print(f"Freehand was installed with {cmd[0]}, which is not on PATH. Run: {' '.join(cmd)}", file=sys.stderr)
+    if release is None:
+        print(f"No release of min found at {repository} (is git installed, and the network there?).", file=sys.stderr)
         return 1
-    print(f"Freehand {__version__}: {' '.join(cmd)}")
+    if not shutil.which(cmd[0]) and not Path(cmd[0]).is_absolute():
+        print(f"min was installed with {cmd[0]}, which is not on PATH. Run: {' '.join(cmd)}", file=sys.stderr)
+        return 1
+    print(f"min {__version__} → {release}: {' '.join(cmd)}")
     return subprocess.call(cmd)
 
 

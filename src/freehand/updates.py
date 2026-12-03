@@ -1,61 +1,79 @@
-"""min keeps itself up to date: a newer commit of the repository it was installed from is installed in the
-background, and the terminal goes on in it once it is idle (ui.Interactive.update_when_idle)."""
+"""min keeps itself up to date with its releases: tags vX.Y.Z of the repository it was installed from, which cannot
+be moved or deleted once pushed. A newer one is installed in the background, and the terminal goes on in it once it
+is idle (ui.Interactive.update_when_idle). Merging to main reaches nobody until a release is tagged."""
 from __future__ import annotations
 
 import importlib.metadata
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
 
 DIST = "min"                        # the distribution name, as uv and pipx know it
-SOURCE = "git+https://github.com/sjmog/min"     # where install.sh builds it from; not on PyPI yet
+SOURCE = "https://github.com/sjmog/min"         # where install.sh builds it from; not on PyPI yet
+RELEASE = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 CHECK_EVERY_S = 3600
 
 
-def command(prefix: Path, package_file: Path) -> list[str] | None:
-    """How to upgrade this installation, judged by what installed it; None for a source checkout."""
-    if "site-packages" not in package_file.resolve().parts:
-        return None
-    if (prefix / "uv-receipt.toml").exists():
-        return ["uv", "tool", "upgrade", DIST]
-    if (prefix / "pipx_metadata.json").exists():
-        return ["pipx", "upgrade", DIST]
-    # pip keeps an installation from a Git URL whose version has not changed, which is most new commits
-    return [sys.executable, "-m", "pip", "install", "--upgrade", "--force-reinstall", SOURCE]
-
-
-def installed_from() -> tuple[str, str] | None:
-    """(repository, commit) this copy was built from; None unless it was installed from Git without naming a branch,
-    tag or commit, which keeps it where it was put."""
+def installed_from() -> tuple[str, str, str] | None:
+    """(repository, release, commit) this copy was installed at; None unless it was installed from a release tag
+    (a source checkout, or an install of a branch or commit, stays where it was put)."""
     try:
         record = json.loads(importlib.metadata.distribution(DIST).read_text("direct_url.json") or "{}")
     except (importlib.metadata.PackageNotFoundError, ValueError):
         return None
     vcs = record.get("vcs_info") or {}
-    return (record["url"], vcs["commit_id"]) if vcs.get("commit_id") and not vcs.get("requested_revision") else None
+    release = vcs.get("requested_revision") or ""
+    return (record["url"], release, vcs["commit_id"]) if vcs.get("commit_id") and RELEASE.fullmatch(release) else None
+
+
+def newest_release(repository: str) -> str | None:
+    try:
+        out = subprocess.run(["git", "ls-remote", "--tags", "--refs", repository, "v*"], text=True, timeout=60, **away())
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    found = [m for m in (RELEASE.fullmatch(line.rsplit("refs/tags/", 1)[-1]) for line in out.stdout.splitlines()) if m]
+    best = max(found, key=lambda m: tuple(map(int, m.groups())), default=None)
+    return best.group(0) if out.returncode == 0 and best else None
+
+
+def command(repository: str, release: str) -> list[str] | None:
+    """How to install *release* over this installation, with what installed it; None for a source checkout."""
+    import freehand
+    if "site-packages" not in Path(freehand.__file__).resolve().parts:
+        return None
+    spec = f"git+{repository}@{release}"
+    if (Path(sys.prefix) / "uv-receipt.toml").exists():
+        return ["uv", "tool", "install", "--python", f"{sys.version_info[0]}.{sys.version_info[1]}", spec]
+    if (Path(sys.prefix) / "pipx_metadata.json").exists():
+        return ["pipx", "install", "--force", spec]
+    return [sys.executable, "-m", "pip", "install", "--force-reinstall", spec]
 
 
 def newer_than(running: str) -> str | None:
-    """A newer commit of min than the *running* one, installed by now: by another min window, or here, from the newest
-    commit of the repository this copy came from. None when there is none: already the newest, not a Git install,
-    offline, or the install failed."""
-    import freehand
-    source, upgrade = installed_from(), command(Path(sys.prefix), Path(freehand.__file__))
-    if source is None or upgrade is None:
+    """A newer release of min than the *running* commit, installed by now: by another min window, or here. None when
+    there is none: already the newest, not installed from a release, offline, or the install failed."""
+    source = installed_from()
+    if source is None:
         return None
-    repository, installed = source
+    repository, release, installed = source
     if installed == running:
-        # away from the folder min works in, whose own git config (url.*.insteadOf, hooks) is not to be run
-        away = {"cwd": tempfile.gettempdir(), "stdin": subprocess.DEVNULL, "capture_output": True,
-                "env": {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GIT_TERMINAL_PROMPT": "0"}}
-        try:
-            heads = subprocess.run(["git", "ls-remote", repository, "HEAD"], text=True, timeout=60, **away)
-            if heads.returncode == 0 and heads.stdout.split()[:1] not in ([], [running]):
-                subprocess.run(upgrade, timeout=600, **away)
-        except (OSError, subprocess.TimeoutExpired):
-            return None
-        installed = (installed_from() or source)[1]
+        newest = newest_release(repository)
+        upgrade = command(repository, newest) if newest and newest != release else None
+        if upgrade:
+            try:
+                subprocess.run(upgrade, timeout=600, **away())
+            except (OSError, subprocess.TimeoutExpired):
+                return None
+        installed = (installed_from() or source)[2]
     return installed if installed != running else None
+
+
+def away() -> dict[str, Any]:
+    """Away from the folder min works in, whose own git config (url.*.insteadOf, hooks) is not to be run."""
+    return {"cwd": tempfile.gettempdir(), "stdin": subprocess.DEVNULL, "capture_output": True,
+            "env": {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GIT_TERMINAL_PROMPT": "0"}}
