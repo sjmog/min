@@ -31,7 +31,7 @@ try:
 except ImportError:  # Windows: refreshes are not serialized across processes
     fcntl = None  # type: ignore[assignment]
 
-AGENT_NAME = "Freehand"
+AGENT_NAME = "min"
 DYNAMIC_CLIENT_ID = "dynamic_agent_client"
 RESOURCE = "https://api.openai.com/v1"
 PLAN_SCOPE = "chatgpt.tokens.use.direct"
@@ -258,7 +258,7 @@ class _Callback:
                 pass
 
             def _page(self, status: int, text: str) -> None:
-                body = (f"<!doctype html><meta charset=utf-8><title>Freehand</title>"
+                body = (f"<!doctype html><meta charset=utf-8><title>min</title>"
                         f"<body style='font-family:system-ui;padding:3em'><p>{text}</p></body>").encode()
                 self.send_response(status)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -273,7 +273,7 @@ class _Callback:
                     return
                 q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
                 if q.get("state") != cb.state:              # validate state before anything else
-                    self._page(400, "This sign-in link does not match the pending Freehand sign-in.")
+                    self._page(400, "This sign-in link does not match the pending min sign-in.")
                     return
                 if q.get("error"):
                     self._page(400, "ChatGPT was not connected. You can close this window.")

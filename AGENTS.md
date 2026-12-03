@@ -1,6 +1,6 @@
 # Rules for coding agents in this repository
 
-Freehand itself loads this file into the first message of a session started here. Other agents that read `AGENTS.md`
+min itself loads this file into the first message of a session started here. Other agents that read `AGENTS.md`
 do the same.
 
 ## Commands

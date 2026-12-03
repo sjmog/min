@@ -55,7 +55,7 @@ def _args(raw: str, known: dict[str, Any] | None = None) -> dict[str, Any]:
 
 
 def user_text(text: str) -> str:
-    """A message as the person wrote it: without the project context Freehand put before the first one (only there;
+    """A message as the person wrote it: without the project context min put before the first one (only there;
     a "</context>" inside a pasted text stays)."""
     if text.startswith("<context>"):
         text = text.split("</context>", 1)[1] if "</context>" in text else ""
@@ -361,7 +361,7 @@ def export_html(d: Path) -> str:
                                               for k, v in stats) + "</div>")
     return ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-            f"<title>{html.escape(title)} · Freehand</title><style>{CSS}</style></head><body><main>{head}"
+            f"<title>{html.escape(title)} · min</title><style>{CSS}</style></head><body><main>{head}"
             + "\n".join(out)
-            + f"<footer>Exported from Freehand {__version__} on {time.strftime('%Y-%m-%d %H:%M')} · session "
+            + f"<footer>Exported from min {__version__} on {time.strftime('%Y-%m-%d %H:%M')} · session "
               f"{html.escape(d.name)}</footer></main></body></html>\n")

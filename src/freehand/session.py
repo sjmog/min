@@ -282,7 +282,7 @@ def credentials_problem(cfg: dict[str, Any]) -> str | None:
                 "(Claude subscriptions cannot be used; Claude models need an API key.)")
     if mode == "chatgpt":
         return "Not signed in with ChatGPT. Run `min login`."
-    return ("Not signed in. One of these sets Freehand up:\n"
+    return ("Not signed in. One of these sets min up:\n"
             "  min login             sign in with ChatGPT (uses your Plus or Pro plan)\n"
             f"  min login openai      save an OpenAI API key (or set {env})\n"
             "  min login anthropic   save an Anthropic API key and use Claude models")
@@ -565,7 +565,7 @@ def fork(d: Path, items: list[dict[str, Any]] | None = None, messages: list[dict
 
 
 def trash(d: Path) -> Path:
-    """Take a session out of every list by moving it to trash/ under Freehand's home:
+    """Take a session out of every list by moving it to trash/ under min's home:
     not deleted, so a mistake can be undone by moving it back. Refused while a turn runs in it elsewhere."""
     import fcntl
     import shutil
@@ -575,7 +575,7 @@ def trash(d: Path) -> Path:
             try:
                 fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                raise RuntimeError("the model is working in that session in another Freehand; stop it there "
+                raise RuntimeError("the model is working in that session in another min; stop it there "
                                    "first") from None
             fcntl.flock(f, fcntl.LOCK_UN)
     target = auth.home() / "trash" / d.name
@@ -618,7 +618,7 @@ def auto_title(d: Path) -> str | None:
     if not asked:
         return None
     cfg = json.loads((d / "config.json").read_text(encoding="utf-8"))
-    with tempfile.TemporaryDirectory(prefix="freehand-title-") as td:
+    with tempfile.TemporaryDirectory(prefix="min-title-") as td:
         h = Path(td) / "title"
         h.mkdir()
         cfg.update({"workdir": td, "reasoning_effort": "low", "max_turns": 1, "status_line": False,
@@ -660,7 +660,7 @@ def export_markdown(d: Path, max_output_lines: int = 60) -> str:
     except (FileNotFoundError, ValueError):
         pass
     out = [f"# {s.get('title') or d.name}", "",
-           f"Freehand session `{d.name}` · {s.get('cwd')} · {cfg.get('provider', 'openai-responses')} "
+           f"min session `{d.name}` · {s.get('cwd')} · {cfg.get('provider', 'openai-responses')} "
            f"{cfg.get('model')} · started {s.get('created')}", ""]
     fence = "````"
     from freehand import export
@@ -733,7 +733,7 @@ def for_cwd(cwd: Path, interactive_only: bool = True) -> list[dict[str, Any]]:
 
 
 # ---- context for the first message ------------------------------------------------------------------------------- #
-# Git run by Freehand itself in a folder nobody has looked at yet: a repository's own .git/config can name a command
+# Git run by min itself in a folder nobody has looked at yet: a repository's own .git/config can name a command
 # (core.fsmonitor) that `git ls-files` or `git status` would run, so opening a folder would run code from it.
 GIT = ("git", "-c", "core.fsmonitor=false")
 
@@ -875,7 +875,7 @@ def context_block(cwd: Path, max_chars: int = 40000, project: bool = True) -> st
 
 
 def own_command() -> str:
-    """How a command the model runs reaches this Freehand: `min` when that name on PATH is this installation,
+    """How a command the model runs reaches this min: `min` when that name on PATH is this installation,
     else this interpreter (a source checkout, or a PATH without the installation's directory)."""
     import shlex
     import shutil

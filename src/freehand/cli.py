@@ -40,8 +40,8 @@ KEY_SERVICES = {
 }
 UNTRUSTED_HEADLESS = ("This folder is not trusted, so its AGENTS.md and project skills are left out. To load them, "
                       "run `min` here once and trust the folder.")
-CHECK_TASK = ("This is a connectivity check of the Freehand harness. Call the bash tool with command "
-              "'echo freehand-check && cat check_token.txt' right now, then reply with its output.")
+CHECK_TASK = ("This is a connectivity check of the min harness. Call the bash tool with command "
+              "'echo min-check && cat check_token.txt' right now, then reply with its output.")
 
 
 def reasoning_round_trip(token: str, model: str, api_base: str) -> tuple[bool, str]:
@@ -171,12 +171,12 @@ def cmd_login(args: argparse.Namespace) -> int:
         return 1
     print(f"Signed in with ChatGPT as {acct.get('email') or acct['subject']}.")
     if not acct.get("plan_usage"):
-        print("Plan usage was not granted, so Freehand cannot use your ChatGPT plan with this sign-in. Run "
+        print("Plan usage was not granted, so min cannot use your ChatGPT plan with this sign-in. Run "
               "`min login` again and allow it, or use your own API key (`min login openai`).")
         return 1
     if first:
         print("\nYou're using your ChatGPT plan\n"
-              "Freehand's requests count toward your ChatGPT plan usage. You can cap Freehand's weekly share or check "
+              "min's requests count toward your ChatGPT plan usage. You can cap min's weekly share or check "
               f"your usage at {auth.USAGE_URL}\n")
     print(plan_line())
     if args.default:
@@ -198,13 +198,13 @@ def cmd_logout(args: argparse.Namespace) -> int:
     if auth.logout(store):
         print("Signed out; the refresh token was revoked.")
     else:
-        print("Signed out locally, but revocation could not be confirmed. To be sure, disconnect Freehand in ChatGPT "
+        print("Signed out locally, but revocation could not be confirmed. To be sure, disconnect min in ChatGPT "
               "Settings > Security and login > Sign in with ChatGPT.")
     return 0
 
 
 def cmd_status(args: argparse.Namespace) -> int:
-    """Every credential Freehand could use, without showing any of them."""
+    """Every credential min could use, without showing any of them."""
     import os
 
     from freehand import session
@@ -319,7 +319,7 @@ def cmd_check(args: argparse.Namespace) -> int:
                    and bool(acct and acct.get("refresh_token")) and not overrides.get("api_key_env"))
     if use_chatgpt:
         assert acct is not None
-        print(f"Freehand {__version__} check: Sign in with ChatGPT as {acct.get('email') or acct['subject']}")
+        print(f"min {__version__} check: Sign in with ChatGPT as {acct.get('email') or acct['subject']}")
         print(f"  {plan_line()}")
         print("  This sends a few small requests on your ChatGPT plan.")
         try:
@@ -342,7 +342,7 @@ def cmd_check(args: argparse.Namespace) -> int:
         base = str(cfg.get("api_base") or "")
         env = str(cfg.get("api_key_env") or "")
         key = providers.api_key(env)
-        print(f"Freehand {__version__} check: {prov_name} at {base}")
+        print(f"min {__version__} check: {prov_name} at {base}")
         slugs = []
         try:
             listed = sess.refresh_models(key or "", base, prov_name)
@@ -358,7 +358,7 @@ def cmd_check(args: argparse.Namespace) -> int:
 
     print(f"  model for the run: {model} (reasoning effort {args.effort})")
     events: Counter[str] = Counter()
-    with tempfile.TemporaryDirectory(prefix="freehand-check-") as td:
+    with tempfile.TemporaryDirectory(prefix="min-check-") as td:
         sdir, work = Path(td) / "session", Path(td) / "work"
         sdir.mkdir()
         work.mkdir()
@@ -379,7 +379,7 @@ def cmd_check(args: argparse.Namespace) -> int:
     report(events["response.completed"] >= 1 and events["response.output_item.done"] >= 1,
            f"streaming: {events['response.completed']} completed responses, {sum(events.values())} events")
     outputs = _tool_outputs(items, prov_name)
-    report(any("freehand-check" in o for o in outputs), "function tool call (bash) accepted and executed")
+    report(any("min-check" in o for o in outputs), "function tool call (bash) accepted and executed")
     if use_chatgpt:
         try:
             passed, detail = reasoning_round_trip(store.access_token(), model, runtime.DEFAULT_CONFIG["api_base"])
@@ -404,7 +404,7 @@ def ask_trust(cwd: Path) -> bool | None:
     rows = [("Yes, I trust this folder", "its AGENTS.md and project skills are loaded"),
             ("No", "its AGENTS.md and project skills are left out")]
     pick = tui.select("Do you trust the files in this folder?", rows, style=style.pt_style(palette), filterable=False,
-                      subtitle=f"{session.project_key(cwd)}\n Either way, commands run with your permissions: Freehand "
+                      subtitle=f"{session.project_key(cwd)}\n Either way, commands run with your permissions: min "
                                "has no sandbox. Use a container for code you do not trust.")
     if pick is None:
         return None
@@ -609,7 +609,7 @@ def cmd_trace(args: argparse.Namespace) -> int:
         return 1
     r = calltrace.Reader(calltrace.trace_dir(d))
     if not r.requests:
-        print(f"{d.name} has no call trace: sessions record one from this version of Freehand on.", file=sys.stderr)
+        print(f"{d.name} has no call trace: sessions record one from this version of min on.", file=sys.stderr)
         return 1
     if args.request is not None:
         if args.request not in r.requests:
@@ -799,7 +799,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         mark = "✓" if passed is True else "!" if passed is None else "✗"
         print(f"  {mark} {label:<16} {detail}")
 
-    print(f"Freehand {__version__} doctor ({sys.platform}, Python {sys.version.split()[0]})")
+    print(f"min {__version__} doctor ({sys.platform}, Python {sys.version.split()[0]})")
     # 1. Git (needed for /undo snapshots and @file indexing)
     git_bin = shutil.which("git")
     if git_bin:
@@ -914,7 +914,7 @@ def cmd_gc(args: argparse.Namespace) -> int:
 def cmd_stats(args: argparse.Namespace) -> int:
     from freehand import stats
     by = stats.collect(args.days)
-    print(f"Token use in the last {args.days:g} days (Freehand sessions; Codex and Claude Code from their local logs)")
+    print(f"Token use in the last {args.days:g} days (min sessions; Codex and Claude Code from their local logs)")
     for line in stats.report(by, args.by_model):
         print(line)
     if not by:
@@ -1045,7 +1045,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("arguments", nargs="?", default="{}")
     for x in (t, c):
         x.add_argument("--timeout", type=float, default=120.0, help="seconds to wait for the server (default 120)")
-    p = sub.add_parser("stats", help="token use: Freehand, and Codex and Claude Code from their local logs")
+    p = sub.add_parser("stats", help="token use: min, and Codex and Claude Code from their local logs")
     p.add_argument("--days", type=float, default=7, help="period in days (default 7)")
     p.add_argument("--by-model", action="store_true", help="one row per tool and model")
     p.set_defaults(func=cmd_stats)
@@ -1056,7 +1056,7 @@ def main(argv: list[str] | None = None) -> int:
                    help="clean trash and outputs older than this many days (default 30)")
     p.add_argument("--dry-run", action="store_true", help="show what would be removed without deleting anything")
     p.set_defaults(func=cmd_gc)
-    sub.add_parser("update", help="upgrade Freehand with the tool that installed it (uv, pipx or pip)").set_defaults(
+    sub.add_parser("update", help="upgrade min with the tool that installed it (uv, pipx or pip)").set_defaults(
         func=cmd_update)
     p = sub.add_parser("check", help="live check of a provider or sign-in with a tiny agent run")
     p.add_argument("service", nargs="?", choices=[*KEY_SERVICES], help="service preset (e.g. gemini, deepseek)")

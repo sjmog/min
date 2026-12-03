@@ -125,7 +125,7 @@ def test_a_message_without_credentials_is_kept_in_the_input_and_nothing_is_sent(
     drv = Driver(d, tmp_path)
     auth.Store().set_api_key("OPENAI_API_KEY", None)
     drv.send("hello there\r")
-    wait_until(lambda: drv.app.asking == "Set up Freehand", what="the ways to sign in")
+    wait_until(lambda: drv.app.asking == "Set up min", what="the ways to sign in")
     drv.send("\x1b")                                                          # not now
     wait_until(lambda: drv.app.prompt.app.is_running and drv.app.prompt.buffer.text == "hello there",
                what="the message back in the input")
@@ -234,7 +234,7 @@ def test_the_json_stream_opens_with_the_session_and_closes_with_the_result(tmp_p
 
 
 def test_signing_in_over_ssh_says_how_the_browser_gets_back_and_opens_none(monkeypatch, capsys):
-    # The sign-in ends at 127.0.0.1 on the machine Freehand runs on; a browser on another computer cannot reach it.
+    # The sign-in ends at 127.0.0.1 on the machine min runs on; a browser on another computer cannot reach it.
     from freehand.runtime import auth
     seen = {}
 

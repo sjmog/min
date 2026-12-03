@@ -159,7 +159,7 @@ def fake_jwt(claims):
 
 
 class FakeAuth:
-    """OpenAI's sign-in endpoints as far as Freehand uses them: token (code exchange and refresh), OIDC discovery,
+    """OpenAI's sign-in endpoints as far as min uses them: token (code exchange and refresh), OIDC discovery,
     revocation, and the plan's model list. Records every form it receives."""
 
     def __init__(self, scope="openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"):

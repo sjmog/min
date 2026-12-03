@@ -1,6 +1,6 @@
 """MCP servers, reached from the command line: `min mcp tools <server>`, `min mcp call <server> <tool>`.
 
-Freehand gives the model one tool, bash, and that does not change here. A session whose person has set up MCP
+min gives the model one tool, bash, and that does not change here. A session whose person has set up MCP
 servers is told their names and these two commands in its first message; the model lists a server's tools when it
 wants them and calls one like any other command. No tool schema is in the context until the model asks for it.
 
@@ -144,7 +144,7 @@ class Http:
 
     def send(self, message: dict[str, Any]) -> None:
         headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
-                   "User-Agent": f"freehand/{__version__}", **self.headers}
+                   "User-Agent": f"min/{__version__}", **self.headers}
         if self.session:
             headers["Mcp-Session-Id"] = self.session
         if self.version:
@@ -202,7 +202,7 @@ class Client:
     def __enter__(self) -> "Client":
         try:
             hello = self.request("initialize", {"protocolVersion": PROTOCOL, "capabilities": {},
-                                                "clientInfo": {"name": "freehand", "version": __version__}})
+                                                "clientInfo": {"name": "min", "version": __version__}})
             if isinstance(self.transport, Http):
                 self.transport.version = str(hello.get("protocolVersion") or PROTOCOL)
             self.transport.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
@@ -415,7 +415,7 @@ def result_text(result: dict[str, Any], save_dir: Path | None = None) -> str:
             subtype = mime.split("/", 1)[1] if "/" in mime else mime
             raw_ext = subtype.split("+", 1)[0].split(";", 1)[0].strip().lower()
             ext = raw_ext if _SAFE_EXT.fullmatch(raw_ext) else "bin"
-            folder = save_dir or Path(tempfile.mkdtemp(prefix="freehand-mcp-"))
+            folder = save_dir or Path(tempfile.mkdtemp(prefix="min-mcp-"))
             path = folder / f"{kind}-{len(out) + 1}.{ext}"
             try:
                 path.write_bytes(base64.b64decode(part["data"]))

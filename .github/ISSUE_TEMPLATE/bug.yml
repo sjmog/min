@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Freehand does not work as documented
+description: Something in min does not work as documented
 labels: [bug]
 body:
   - type: markdown
@@ -26,7 +26,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Freehand version
+      label: min version
       description: Output of `min --version`
     validations:
       required: true

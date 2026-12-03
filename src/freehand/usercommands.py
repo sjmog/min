@@ -1,5 +1,5 @@
 """Slash commands that are messages: the person's own (a Markdown file each), the skills by name, and two that come
-with Freehand (/init, /review). Typed as `/name more words`, they send their text to the model, with the words put
+with min (/init, /review). Typed as `/name more words`, they send their text to the model, with the words put
 in at `$ARGUMENTS` (or after it). They decide nothing for the model: they are what the person would type, kept.
 
 Where they are looked for, a later one replacing an earlier one of the same name:
@@ -40,7 +40,7 @@ def command_dirs(cwd: Path, project: bool = True) -> list[Path]:
 
 def available(cwd: Path, project: bool = True, taken: Any = ()) -> list[dict[str, str]]:
     """Each command: name (without the /), description, kind ("builtin", "file" or "skill") and, for a file or a
-    skill, its path. Names in *taken* (Freehand's own commands) are left out: those keep their meaning."""
+    skill, its path. Names in *taken* (min's own commands) are left out: those keep their meaning."""
     found: dict[str, dict[str, str]] = {}
     for name, (about, _) in BUILTIN.items():
         found[name] = {"name": name, "description": about, "kind": "builtin", "path": ""}

@@ -1,6 +1,6 @@
-"""Folder trust, and what Freehand promises without a sandbox: commands run with the person's own permissions, and a
+"""Folder trust, and what min promises without a sandbox: commands run with the person's own permissions, and a
 folder nobody has said they trust neither adds its AGENTS.md and skills to the context nor runs code of its own when
-Freehand looks at it."""
+min looks at it."""
 from __future__ import annotations
 
 import json

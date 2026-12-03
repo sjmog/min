@@ -384,7 +384,7 @@ def test_login_offers_the_ways_to_sign_in_and_takes_a_key_unseen(
     drv.back()                                                    # an empty page: no welcome, no list yet
     assert drv.out.strip() == ""
     drv.send("/login\r")
-    drv.asked("Set up Freehand")
+    drv.asked("Set up min")
     drv.send("\x1b[B\x1b[B\r")                                    # Paste an Anthropic API key
     drv.asked("Anthropic API key")
     drv.send("sk-ant-never-shown\r")
@@ -409,7 +409,7 @@ def test_login_can_pick_a_service_like_deepseek_and_the_session_uses_it(tmp_path
     work.mkdir()
     drv = Session(session.create(work, interactive=True), work)
     drv.send("/login\r")
-    drv.asked("Set up Freehand")
+    drv.asked("Set up min")
     drv.send("\x1b[B\x1b[B\x1b[B\r")                              # another service
     drv.asked("Which service?")
     drv.send("deepseek\r")
@@ -438,7 +438,7 @@ def test_the_chatgpt_link_stands_alone_on_its_lines_and_ssh_says_how_to_come_bac
     copied = []
     drv = Session(session.create(tmp_path, interactive=True), tmp_path)
     drv.send("/login\r")
-    drv.asked("Set up Freehand")
+    drv.asked("Set up min")
     drv.send("\r")                                                # Continue with ChatGPT
     said(drv, "Sign-in failed")
     lines = drv.out.splitlines()
@@ -454,19 +454,19 @@ def test_login_lists_the_ways_and_esc_leaves_everything_as_it_was(tmp_path, isol
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     drv = Session(session.create(tmp_path, interactive=True), tmp_path)
     drv.send("/login\r")
-    drv.asked("Set up Freehand")
+    drv.asked("Set up min")
     drv.send("\x1b")                                              # not now
     drv.back()
     said(drv, "Nothing to sign requests with yet: /login brings the choices back.")
     drv.send("/login\r")
-    drv.asked("Set up Freehand")
+    drv.asked("Set up min")
     drv.send("\x1b[B\x1b[B\x1b[B\r")                              # another service: a gateway or a local server
     drv.asked("Which service?")
     drv.send("gateway\r")
     drv.back()
     said(drv, "docs/gateway.md")
     drv.send("/login\r")
-    drv.asked("Set up Freehand")
+    drv.asked("Set up min")
     drv.send("\x1b[B\r")                                          # an OpenAI key, then no key after all
     drv.asked("OpenAI API key")
     drv.send("\x1b")

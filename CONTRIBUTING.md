@@ -17,7 +17,7 @@ For more information see the [Code of Conduct FAQ](https://opensource.microsoft.
 Open an issue first for anything larger than a small fix, and say what you intend to change. It saves you from
 writing something that will not be merged.
 
-Freehand has one design rule: **minimal for the model, complete for the human.**
+min has one design rule: **minimal for the model, complete for the human.**
 
 - Changes that serve the person at the keyboard (display, sessions, undo, export, providers, installation) are
   welcome.
@@ -63,7 +63,7 @@ containers.
 
 ## Reporting bugs
 
-Use the bug template. Include the Freehand version (`min --version`), the operating system, the provider and
+Use the bug template. Include the min version (`min --version`), the operating system, the provider and
 model, and the steps to reproduce. `min sessions export <id>` produces a web page of a session; check it for
 secrets before you attach it.
 

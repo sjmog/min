@@ -1,1 +1,1 @@
-"""Adapters that run Freehand under benchmark harnesses."""
+"""Adapters that run min under benchmark harnesses."""

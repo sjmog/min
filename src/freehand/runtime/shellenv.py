@@ -1,6 +1,6 @@
 """The environment bash commands get (`shell_environment_policy`). Standard library only.
 
-Freehand does not sandbox commands, so this is not a security boundary; it keeps API keys and tokens out of commands
+min does not sandbox commands, so this is not a security boundary; it keeps API keys and tokens out of commands
 for people who ask for that, so the model does not see them in a command's output by accident.
 """
 from __future__ import annotations

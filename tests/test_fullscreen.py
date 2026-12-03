@@ -77,7 +77,7 @@ def test_small_terminal_setup_reaches_every_choice_and_shows_how_to_cancel(tmp_p
     try:
         term.wait_for("Ask anything")
         term.send("/login\r")
-        term.wait_for("Set up Freehand")
+        term.wait_for("Set up min")
         term.wait_for("esc cancel")
         term.send("\x1b[B" * 3)
         term.wait_for("❯ Another service")

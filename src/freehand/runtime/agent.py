@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Freehand runtime: one ReAct loop; the model decides everything else, including what stays in its context.
+"""min runtime: one ReAct loop; the model decides everything else, including what stays in its context.
 
 A run lives in a session directory, $FREEHAND_SESSION (default /freehand). Only transcript edits are adopted at run
 time:
@@ -674,7 +674,7 @@ class Cancelled(Exception):
 
 
 class SessionBusy(RuntimeError):
-    """Another Freehand process is currently running a turn in this session directory."""
+    """Another min process is currently running a turn in this session directory."""
 
 
 # ----------------------------------------------------------------------------------------------------------------- #
@@ -1040,7 +1040,7 @@ class Agent:
                      images_after=i1, viewed=viewed)
 
     def sync(self) -> bool:
-        """Between turns: take up what another Freehand process did with this session since this one last saved it
+        """Between turns: take up what another min process did with this session since this one last saved it
         (two terminals open on it). That process saved its transcript and, with it, its hash in
         meta.json; a person's edit of transcript.json leaves meta.json as it was, and is taken up as an edit."""
         disk = read_json(self.state_dir / "meta.json", None)
@@ -1565,7 +1565,7 @@ class Agent:
             try:
                 fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                raise SessionBusy(f"session {self.h.name} is already running in another Freehand process") from None
+                raise SessionBusy(f"session {self.h.name} is already running in another min process") from None
             try:
                 yield
             finally:
@@ -1740,7 +1740,7 @@ class Agent:
                     self.save_meta()
                     continue
                 if exc.code == USAGE_LIMIT_CODE:
-                    return "stopped_usage_limit", ("Usage limit reached on your ChatGPT plan (or on Freehand's share "
+                    return "stopped_usage_limit", ("Usage limit reached on your ChatGPT plan (or on min's share "
                                                    f"of it). Manage usage: {_auth.USAGE_URL}")
                 if exc.code == "context_length_exceeded" or re.search(
                         r"context (length|window)|maximum context|prompt is too long|input token count.*exceeds",
