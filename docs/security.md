@@ -30,6 +30,11 @@ boundary around Freehand, and inside it every decision is the model's.
   servers you add, the only external requests are:
   - `min models --sync`, when you run it, reads `model_catalog_url` (default `https://models.dev/api.json`; set it
     to `null` in `config.json` to disable).
+  - the terminal asks the repository min was installed from for its newest commit (`git ls-remote`) at start and
+    then hourly, and installs it when it is newer; `"auto_update": false` in `config.json` turns this off.
+- **Updates come from one branch that only changes through reviewed pull requests.** min installs and updates from
+  `main` of github.com/sjmog/min. Only its maintainer can push there, only through a pull request with passing
+  checks; it cannot be force-pushed or deleted, and neither can `gh-pages`, which serves the install command.
 - **Safety refusals stop the turn.** When a provider's safety classifier stops a response, nothing from that response
   is kept or run, and the request is not retried on another model.
 
