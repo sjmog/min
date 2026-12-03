@@ -78,31 +78,6 @@ wheels = [
 ]
 
 [[package]]
-name = "freehand-ai"
-source = { editable = "." }
-dependencies = [
-    { name = "anthropic" },
-    { name = "prompt-toolkit" },
-    { name = "rich" },
-]
-
-[package.optional-dependencies]
-dev = [
-    { name = "pyflakes" },
-    { name = "pytest" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "anthropic", specifier = ">=1.13" },
-    { name = "prompt-toolkit", specifier = ">=3.0.43" },
-    { name = "pyflakes", marker = "extra == 'dev'", specifier = ">=3" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
-    { name = "rich", specifier = ">=13.7" },
-]
-provides-extras = ["dev"]
-
-[[package]]
 name = "h11"
 version = "0.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -314,6 +289,31 @@ sdist = { url = "https://files.pythonhosted.org/packages/d6/54/cfe61301667036ec9
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b3/38/89ba8ad64ae25be8de66a6d463314cf1eb366222074cfda9ee839c56a4b4/mdurl-0.1.2-py3-none-any.whl", hash = "sha256:84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8", size = 9979, upload-time = "2022-08-14T12:40:09.779Z" },
 ]
+
+[[package]]
+name = "min"
+source = { editable = "." }
+dependencies = [
+    { name = "anthropic" },
+    { name = "prompt-toolkit" },
+    { name = "rich" },
+]
+
+[package.optional-dependencies]
+dev = [
+    { name = "pyflakes" },
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anthropic", specifier = ">=1.13" },
+    { name = "prompt-toolkit", specifier = ">=3.0.43" },
+    { name = "pyflakes", marker = "extra == 'dev'", specifier = ">=3" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
+    { name = "rich", specifier = ">=13.7" },
+]
+provides-extras = ["dev"]
 
 [[package]]
 name = "packaging"

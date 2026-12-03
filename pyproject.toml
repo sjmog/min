@@ -3,9 +3,8 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-# Published as freehand-ai because "freehand" is taken on PyPI; the import package and the harness are called
-# freehand; the command is min.
-name = "freehand-ai"
+# The command is min too; the import package keeps the name freehand.
+name = "min"
 dynamic = ["version"]
 description = "An agent harness that leaves the decisions to the model, including what stays in its context."
 readme = "README.md"
