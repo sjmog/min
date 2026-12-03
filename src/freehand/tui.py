@@ -1,7 +1,7 @@
 """The live bottom of the interactive screen and the arrow-key pickers, built on prompt_toolkit.
 
 Everything the agent prints scrolls above. Below it, while the model works, the thread's live end: an activity line
-(what it is doing, for how long, what is queued); then the input between two rules; then either suggestions for `/`
+(what it is doing, for how long, what is queued); then the input under a rule; then either suggestions for `/`
 commands and `@` files, the shortcut list (`?`), or a line for what is going on right now (a search, vim's normal
 mode, shell mode, something just said), when something is.
 When the model shrinks its context a context bar plays a slam on a stage above the input (meter.py).
@@ -1260,7 +1260,6 @@ class InputArea:
             Window(char="─", height=1, style=rule),
             ConditionalContainer(self.input_window, filter=~finding),
             ConditionalContainer(self.find_window, filter=finding),
-            Window(char="─", height=1, style=rule),
             ConditionalContainer(Window(FormattedTextControl(self._menu), dont_extend_height=True),
                                  filter=Condition(self.menu_visible)),
             ConditionalContainer(Window(FormattedTextControl(self._help), dont_extend_height=True),
