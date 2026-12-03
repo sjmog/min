@@ -5,7 +5,6 @@ import pytest
 
 from fake_providers import FakeAnthropic, FakeChat, text, tool_use
 from fakes import FakeResponses, call, load_runtime, make_session, say
-from freehand.control import doing
 from freehand.runtime import providers
 from freehand.runtime.agent import tool_specs
 
@@ -63,14 +62,3 @@ def test_descriptions_survive_all_providers_and_progress_toggle_without_extra_re
     finally:
         srv.close()
 
-
-def test_activity_prefers_a_bounded_plain_text_description_and_keeps_command_fallback():
-    event = {"type": "tool_start", "name": "bash", "args": {"command": "  pytest -q\nmore"}}
-    assert doing(event, None) == {"kind": "command", "text": "pytest -q"}
-    for value in (None, {}, 5, "  "):
-        event["args"]["description"] = value
-        assert doing(event, None)["text"] == "pytest -q"
-    event["args"]["description"] = "  检查\n 回归测试 "
-    assert doing(event, None)["text"] == "检查 回归测试"
-    event["args"]["description"] = "x" * 500
-    assert len(doing(event, None)["text"]) == 120

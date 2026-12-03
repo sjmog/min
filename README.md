@@ -82,5 +82,4 @@ Rules for coding agents are in [AGENTS.md](AGENTS.md).
 Built on [Freehand](https://github.com/microsoft/FreeHand) by Microsoft (MIT licence;
 [paper](https://arxiv.org/abs/2612.02442)).
 
-MIT licence ([LICENSE](LICENSE)), with Freehand's copyright notice kept. Third-party notices are in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+MIT licence ([LICENSE](LICENSE)), with Freehand's copyright notice kept.

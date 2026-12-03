@@ -63,8 +63,8 @@ class Snapshots:
 
     @contextlib.contextmanager
     def _locked(self) -> Any:
-        """One git at a time in the repository: across threads (the lock) and across processes (a file lock, as the
-        terminal and the browser may work in the same folder at once)."""
+        """One git at a time in the repository: across threads (the lock) and across processes (a file lock, as two
+        sessions may work in the same folder at once)."""
         with self.lock:
             if self._held:
                 self._held += 1
@@ -189,15 +189,6 @@ class Snapshots:
         self._save(entries)
         return commit
 
-    def finish(self, commit: str, end: str) -> None:
-        """Record the end of a turn, so undo cannot claim later edits as that turn's work."""
-        with self._locked():
-            entries = self.entries()
-            for entry in entries:
-                if entry["commit"] == commit:
-                    entry.update(end=end, end_time=time.time())
-            self._save(entries)
-
     def safe_changes(self, entries: list[dict[str, Any]]) -> list[tuple[str, str]] | None:
         if not entries or not all(e.get("end") for e in entries):
             return None  # Older snapshots have no end boundary; their original semantics are retained.
@@ -243,12 +234,12 @@ class Snapshots:
         parts = [p for p in out.split("\0") if p]
         return [(parts[i], parts[i + 1]) for i in range(0, len(parts) - 1, 2)]
 
-    def diff(self, commit: str, to: str | None = None, max_chars: int = 400_000, path: str = "") -> dict[str, Any]:
-        """What changed between *commit* and *to* (the files now when None): each file with its status and line
+    def diff(self, commit: str, max_chars: int = 400_000, path: str = "") -> dict[str, Any]:
+        """What changed between *commit* and the files now: each file with its status and line
         counts, and the unified diff (cut at *max_chars*). *path* narrows it to a file or a folder."""
         spec = ["--", path] if path else []
         with self._locked():
-            to = to or self._commit("now")
+            to = self._commit("now")
             status = dict(reversed(pair) for pair in self._pairs(
                 self._git("diff", "--name-status", "--no-renames", "-z", commit, to, *spec)))
             files = []
@@ -269,7 +260,7 @@ class Snapshots:
         parts = [p for p in out.split("\0") if p]
         return [(parts[i], parts[i + 1]) for i in range(0, len(parts) - 1, 2)]
 
-    def undo(self, require_end: bool = False) -> tuple[dict[str, Any], list[tuple[str, str]]] | None:
+    def undo(self) -> tuple[dict[str, Any], list[tuple[str, str]]] | None:
         """Restore the files to the last checkpoint and drop it. Returns (checkpoint, changes undone), or None."""
         entries = self.entries()
         if not entries:
@@ -277,46 +268,18 @@ class Snapshots:
         last = entries[-1]
         with self._locked():
             safe = self.safe_changes([last])
-            if require_end and safe is None:
-                raise SnapshotError("This checkpoint has no recorded turn end. Its authorship cannot be established; "
-                                    "inspect the diff and restore individual files in Git instead.")
             changes = self._restore(last["commit"], safe)
             self._save(entries[:-1])
         return last, changes
 
-    def preview_restore_to(self, commit: str) -> list[dict[str, Any]]:
-        """The same ownership checks as rewind, without restoring files or dropping checkpoints."""
-        with self._locked():
-            entries = self.entries()
-            at = next((i for i, e in enumerate(entries) if e["commit"] == commit), len(entries))
-            safe = self.safe_changes(entries[at:])
-            if safe is None:
-                raise SnapshotError("These checkpoints have no recorded turn end. Use Git to restore reviewed files.")
-            paths = {path for _, path in safe}
-            return [file for file in self.diff(commit, max_chars=0)["files"] if file["path"] in paths]
-
-    def restore_to(self, commit: str, require_end: bool = False) -> list[tuple[str, str]]:
+    def restore_to(self, commit: str) -> list[tuple[str, str]]:
         """Rewind: the files as they were at *commit*, which and the later checkpoints are dropped."""
         with self._locked():
             entries = self.entries()
             at = next((i for i, e in enumerate(entries) if e["commit"] == commit), len(entries))
-            safe = self.safe_changes(entries[at:])
-            if require_end and safe is None:
-                raise SnapshotError("These checkpoints have no recorded turn end. Use Git to restore reviewed files.")
-            changes = self._restore(commit, safe)
+            changes = self._restore(commit, self.safe_changes(entries[at:]))
             self._save(entries[:at])
         return changes
-
-    def restore_paths(self, commit: str, paths: list[str]) -> list[tuple[str, str]]:
-        """Put back only *paths*, of the files that changed since *commit*; the checkpoint stays."""
-        wanted = set(paths)
-        with self._locked():
-            return self._restore(commit, [c for c in self.changes_since(commit) if c[1] in wanted])
-
-    def restore(self, commit: str) -> list[tuple[str, str]]:
-        """Put back every file that changed since *commit*. Returns those changes."""
-        with self._locked():
-            return self._restore(commit)
 
     def _restore(self, commit: str, changes: list[tuple[str, str]] | None = None) -> list[tuple[str, str]]:
         import shutil

@@ -1041,7 +1041,7 @@ class Agent:
 
     def sync(self) -> bool:
         """Between turns: take up what another Freehand process did with this session since this one last saved it
-        (the terminal and the browser both open on it). That process saved its transcript and, with it, its hash in
+        (two terminals open on it). That process saved its transcript and, with it, its hash in
         meta.json; a person's edit of transcript.json leaves meta.json as it was, and is taken up as an edit."""
         disk = read_json(self.state_dir / "meta.json", None)
         theirs = disk.get("transcript_sha") if isinstance(disk, dict) else None
