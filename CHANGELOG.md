@@ -6,6 +6,8 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ## Unreleased
 
+## [0.2.2] - 2026-12-03
+
 ### Changed
 - min is called min everywhere it names itself: the ChatGPT sign-in page ("sign in to min" for a first
   sign-in), messages, notifications, exports, MCP servers' client name, `min check` and the docs. `~/.freehand`,
