@@ -305,7 +305,26 @@ def test_repl_sends_a_message_with_context_runs_a_command_and_quits(tmp_path):
     assert "Hello from the model." in drv.out and "Session saved" in drv.out
 
 
-def test_typing_while_the_model_works_is_delivered_at_its_next_step(tmp_path):
+def test_typing_while_the_model_works_queues_a_message_for_when_it_is_done(tmp_path):
+    srv = FakeResponses([[call("bash", 1, command="sleep 1.5; echo slept")], [say("Checked a.")], [say("Checked b.")]])
+    try:
+        session.save_setting("api_base", srv.url)
+        drv = Driver(session.create(tmp_path, interactive=True), tmp_path)
+        drv.send("check a\r")
+        wait_until(lambda: drv.app.busy and srv.requests, what="the first model call")
+        drv.send("also check b\r")
+        wait_until(lambda: [q[0] for q in drv.app.queued] == ["also check b"], what="the queued message")
+        drv.wait_idle()
+        drv.quit()
+    finally:
+        srv.close()
+    assert len(srv.requests) == 3                                       # the queued message is a turn of its own
+    texts = [c.get("text", "") for i in srv.requests[1]["input"] if i.get("role") == "user" for c in i["content"]]
+    assert "also check b" not in texts
+    assert drv.out.index("Checked a.") < drv.out.index("also check b") < drv.out.index("Checked b.")
+
+
+def test_enter_on_an_empty_input_sends_the_first_queued_message_into_the_running_turn(tmp_path):
     srv = FakeResponses([[call("bash", 1, command="sleep 1.5; echo slept")], [say("Checked both.")]])
     try:
         session.save_setting("api_base", srv.url)
@@ -313,7 +332,9 @@ def test_typing_while_the_model_works_is_delivered_at_its_next_step(tmp_path):
         drv.send("check a\r")
         wait_until(lambda: drv.app.busy and srv.requests, what="the first model call")
         drv.send("also check b\r")
-        wait_until(lambda: drv.app.queued == ["also check b"], what="the queued message")
+        wait_until(lambda: drv.app.queued, what="the queued message")
+        drv.send("\r")
+        wait_until(lambda: not drv.app.queued, what="the message sent now")
         drv.wait_idle()
         drv.quit()
     finally:
@@ -326,6 +347,26 @@ def test_typing_while_the_model_works_is_delivered_at_its_next_step(tmp_path):
     user_at = max(n for n, i in enumerate(second) if i.get("role") == "user")
     assert user_at > out_at and "Checked both." in drv.out
     assert drv.out.index("also check b") < drv.out.index("Checked both.")      # shown when the model received it
+
+
+def test_a_queued_message_with_an_image_takes_the_image_along(tmp_path):
+    png = (tmp_path / "shot.png")
+    png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\0" * 64)
+    srv = FakeResponses([[call("bash", 1, command="sleep 1.5; echo slept")], [say("Done.")], [say("Seen.")]])
+    try:
+        session.save_setting("api_base", srv.url)
+        drv = Driver(session.create(tmp_path, interactive=True), tmp_path)
+        drv.send("check a\r")
+        wait_until(lambda: drv.app.busy and srv.requests, what="the first model call")
+        drv.send(f"look at {png}\r")
+        wait_until(lambda: drv.app.queued and drv.app.queued[0][2], what="the queued image")
+        drv.wait_idle()
+        drv.quit()
+    finally:
+        srv.close()
+    assert len(srv.requests) == 3
+    last = [i for i in srv.requests[2]["input"] if i.get("role") == "user"][-1]
+    assert any(c.get("type") == "input_image" for c in last["content"])
 
 
 def test_esc_stops_a_running_command_and_the_session_goes_on(tmp_path):

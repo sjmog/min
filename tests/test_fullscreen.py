@@ -29,7 +29,7 @@ def started(tmp_path, isolated_home):
 def test_quitting_gives_the_terminal_back_as_it_was(started):
     # Left as the full screen sets them, the shell afterwards cuts every long line at the edge (no wrapping) or
     # prints mouse movements as text.
-    started.wait_for("Ask anything")
+    started.wait_for("─" * 20)
     started.send("hi\r")
     started.wait_for("Worked for")                         # Ctrl-D quits only once the turn is over
     started.send("\x04")
@@ -53,7 +53,7 @@ def test_shortcuts_can_be_paged_in_a_small_terminal(tmp_path, isolated_home):
     session.save_setting("theme", "dark")
     term = Pty([], tmp_path, environment(tmp_path, isolated_home), cols=40, rows=12)
     try:
-        term.wait_for("Ask anything")
+        term.wait_for("─" * 20)
         # A full redraw makes text contiguous in the PTY stream instead of cursor-positioned patches.
         term.send("?\x0c")
         term.wait_for("1/3 · ↑↓ more · esc close")
@@ -75,14 +75,14 @@ def test_small_terminal_setup_reaches_every_choice_and_shows_how_to_cancel(tmp_p
     session.save_setting("theme", "dark")
     term = Pty([], tmp_path, environment(tmp_path, isolated_home), cols=40, rows=12)
     try:
-        term.wait_for("Ask anything")
+        term.wait_for("─" * 20)
         term.send("/login\r")
         term.wait_for("Set up min")
         term.wait_for("esc cancel")
         term.send("\x1b[B" * 3)
         term.wait_for("❯ Another service")
         term.send("\x1b")
-        term.wait_for("Ask anything")
+        term.wait_for("─" * 20)
         term.send("\x04")
         assert term.wait_exit() == 0 and "Traceback" not in term.text
     finally:
@@ -102,7 +102,7 @@ def test_a_task_after_freehand_is_the_first_message(tmp_path, isolated_home):
     try:
         term.wait_for("on it")
         term.wait_for("Worked for")
-        term.wait_for("Ask anything")
+        term.wait_for("─" * 20)
         term.send("\x04")
         assert term.wait_exit() == 0
     finally:

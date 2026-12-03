@@ -247,11 +247,11 @@ def test_the_activity_line_names_the_running_command_and_times_it(tmp_path, monk
                          console=Console(file=io.StringIO(), width=60))
     app.turn_t0 = time.time() - 75
     app.renderer.tool, app.renderer.phase_t0 = ("bash", {"command": "pytest -q tests\necho done"}), time.time() - 8
-    app.queued = ["also look at the docs"]
+    app.queued = [("also look at the docs", "also look at the docs", [])]
     lines = plain(app.activity()).split("\n")
     assert lines[0] == " ● Running…  1m 15s · esc to interrupt"
     assert lines[1] == " │  $ pytest -q tests · 8s"                                   # which command, for how long
-    assert lines[2] == " │  ↳ also look at the docs · at the next step"
+    assert lines[2] == " │  ↳ also look at the docs · queued · ↑ takes it back"
     app.renderer.tool = ("bash", {"command": "python3 " + "x" * 200})
     assert all(get_cwidth(line) <= 60 for line in plain(app.activity()).split("\n"))
     app.renderer.tool, app.renderer.title, app.queued = None, "Clarifying the task", []
@@ -283,6 +283,21 @@ def test_the_input_has_a_rule_above_it_and_none_below():
     from prompt_toolkit.layout import Window
     rules = [c for c in input_area(120)._layout().children if isinstance(c, Window) and c.char == "─"]
     assert len(rules) == 1
+
+
+def test_an_empty_input_says_nothing_unless_a_model_must_be_chosen():
+    area = input_area(120)
+    area.host.has_model = lambda: True
+    assert area.hint() == []
+    area.host.has_model = lambda: False
+    assert plain(area.hint()) == "Choose a model with /model"
+
+
+def test_the_transcript_is_as_tall_as_what_it_holds_so_the_input_follows_it():
+    log = tui.ScreenLog()
+    log.write("one\ntwo\n")
+    window = log.window()
+    assert window.preferred_height(80, 30).preferred == 2 and window.dont_extend_height()
 
 
 def test_the_line_under_the_input_is_only_for_what_is_going_on_now():
