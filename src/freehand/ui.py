@@ -198,6 +198,18 @@ def status_text(agent: Agent) -> str:
             f"session in {kfmt(m['input_tokens'])}{cached} out {kfmt(m['output_tokens'])}{cost}")
 
 
+def receipt(agent: Agent, elapsed: float, spent_before: float) -> str:
+    """The line that closes a turn: how long it took, what it cost and how full the context is now."""
+    parts = [f"Worked for {tui.duration(elapsed)}"]
+    m = agent.meta
+    if m.get("cost_known", True) and m.get("input_tokens"):
+        parts.append(("≈" if m.get("auth") == "chatgpt" else "") + f"${m['cost_usd'] - spent_before:.2f}")
+    share = context_share(agent)
+    if share is not None:
+        parts.append(f"{100 * share:.0f}% context")
+    return " · ".join(parts)
+
+
 def context_share(agent: Agent) -> float | None:
     """The share of the context window the last request used, or None before the first one."""
     window, used = agent.cfg.get("context_window"), agent.meta.get("last_context_tokens") or 0
@@ -1908,7 +1920,7 @@ class Interactive:
         if self.fresh:
             text = session.context_block(self.cwd, project=self.trusted()) + text
             self.fresh = False
-        t0 = time.time()
+        t0, spent = time.time(), float(self.agent.meta.get("cost_usd") or 0)
         try:
             status, summary = self.agent.submit(text, [p for p in parts if p], clear_cancel=False)
         except (Cancelled, KeyboardInterrupt):
@@ -1960,7 +1972,7 @@ class Interactive:
         elif status not in ("replied", "done"):
             self.renderer.close_turn(Text(f"{status}: {summary}", style="err"))
         else:
-            self.renderer.close_turn(Text.assemble(("✓ ", "ok"), (f"Worked for {tui.duration(elapsed)}", "dim")))
+            self.renderer.close_turn(Text.assemble(("✓ ", "ok"), (receipt(self.agent, elapsed, spent), "dim")))
             if not getattr(self, "titling", False) and session.auto_titles():
                 self.titling = True                       # one try per session opened: a failed one is not repeated
                 threading.Thread(target=session.auto_title, args=(self.dir,), name="freehand-title", daemon=True).start()
