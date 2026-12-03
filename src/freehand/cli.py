@@ -104,8 +104,7 @@ def save_key(label: str, provider: str | None, name: str, key: str, default: boo
             f"{name} is not set in the environment."]
     if provider is None:
         return said + [f'Name it in the settings that use it: "api_key_env": "{name}".'], False
-    preset = session.SERVICES.get(service or "") or {}
-    extra = {k: preset[k] for k in ("api_base", "api_key_env", "model") if k in preset and provider == providers.CHAT}
+    extra = preset_settings(provider, service)
     settings = session.load_settings()
     current = settings.get("provider") or providers.RESPONSES
     same_service = current == provider and all(settings.get(k) == v for k, v in extra.items() if k != "model")
@@ -115,6 +114,13 @@ def save_key(label: str, provider: str | None, name: str, key: str, default: boo
                                                    f"{session.settings_path()})." if dropped else "."))
         return said, False
     return said, not same_service
+
+
+def preset_settings(provider: str, service: str | None) -> dict[str, Any]:
+    """The settings a service reached through openai-chat needs besides its provider (its address, key, model)."""
+    from freehand import session
+    preset = session.SERVICES.get(service or "") or {}
+    return {k: preset[k] for k in ("api_base", "api_key_env", "model") if k in preset and provider == providers.CHAT}
 
 
 def login_key(args: argparse.Namespace, label: str, provider: str | None, name: str) -> int:
