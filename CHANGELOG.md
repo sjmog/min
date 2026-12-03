@@ -6,6 +6,8 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ## Unreleased
 
+## [0.2.4] - 2026-12-03
+
 ### Changed
 - "Worked for …" at the end of a turn also says what the turn cost and how full the context is.
 - The input is back at the bottom of the screen; the activity line still follows the transcript.
