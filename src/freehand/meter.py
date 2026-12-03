@@ -1,10 +1,9 @@
-"""The context bar in the footer, and the slam it plays when the model shrinks its own context.
+"""The context bar, and the slam it plays when the model shrinks its own context.
 
-At rest the bar sits in the footer, filled with the accent. When the model edits its context the bar moves up
-to a stage between the activity line and the input, sliding to the left edge with its length unchanged (TRAVEL
-frames). There "The model is editing its own context" shimmers behind a breathing diamond for a while (WAIT), the
-slam plays, the result line holds (HOLD) and the bar slides back down; the result line then stays in the scrollback
-exactly as it was on the stage.
+When the model edits its context the bar comes up on a stage between the activity line and the input, from
+`origin` to the left edge (TRAVEL frames). There "The model is editing its own context" shimmers behind a breathing
+diamond for a while (WAIT), the slam plays, the result line holds (HOLD) and the bar goes back to `origin`; the result
+line then stays in the scrollback exactly as it was on the stage.
 
 The slam follows a 30 fps keyframe plan (drawn at 60 fps, positions interpolated): the edge pulls back a little
 (frames 16-30), slams back to the new level with a light trail (30-44), and on impact (44) the number turns white,
@@ -20,7 +19,7 @@ import time
 from dataclasses import dataclass
 
 FPS, ARM, GO, HIT, END = 30, 16, 30, 44, 90           # keyframes, in frames of a 30 fps clock
-TRAVEL = 10                                           # frames to move between the footer and the stage, each way
+TRAVEL = 10                                           # frames to move between `origin` and the stage, each way
 WAIT, HOLD = 60, 45                                   # frames on the stage before the slam starts and after it ends
 TOTAL = 2 * TRAVEL + WAIT + END + HOLD
 BREATH, SWEEP = 2.6, 3.0                              # seconds: one pulse of the working dot; the shortest light sweep
@@ -103,7 +102,7 @@ PARTS = " ▏▎▍▌▋▊▉█"
 
 
 def bar_width(columns: int, kind: str = "line") -> int:
-    """How many cells the footer's bar gets in a footer this wide (0: no room for a bar)."""
+    """How many cells the bar gets in a row this wide (0: no room for a bar)."""
     if columns < 72:
         return 0
     if kind == "wide":
@@ -234,13 +233,13 @@ def _block(pct: float, n: int, p: dict[str, str], heat: float, head: float, trai
 def stage(slam: Slam, width: int, p: dict[str, str], origin: tuple[int, int], now: float | None = None,
           kind: str = "line") -> list[list[Cell]]:
     """The rows between the activity line and the input while a slam plays: sparks, the label, the bar, sparks.
-    `origin` is (column, cells) of the bar in the footer, where it travels from and back to."""
+    `origin` is (column, cells) of the bar where it travels from and back to."""
     g = slam.clock(now)
     f = g - TRAVEL - WAIT                                 # the slam's own frame; negative while it waits
     rows = [[Cell(" ") for _ in range(width)] for _ in range(STAGE_ROWS)]
     tx, tn = 10, origin[1]                                # slides to the left edge; its length never changes
     pct, heat, head, trail, glint, afterglow, hit = slam.a, 0.0, 0.0, 0.0, 0.0, 0.0, False
-    if g < TRAVEL:                                        # rising from the footer
+    if g < TRAVEL:                                        # coming up from `origin`
         u = ease(g / TRAVEL)
         x, n = round(origin[0] + (tx - origin[0]) * u), max(4, round(origin[1] + (tn - origin[1]) * u))
     elif f < END + HOLD:                                  # waiting, slamming, then holding the result
@@ -273,7 +272,7 @@ def stage(slam: Slam, width: int, p: dict[str, str], origin: tuple[int, int], no
                                                 zip(slam.doing, shimmer(len(slam.doing), secs, p, is_dark(p)))]
     for i, cell in enumerate(label[:width]):
         rows[1][i] = cell
-    if x >= 8:                                            # the label sits where it sits in the footer
+    if x >= 8:                                            # the label sits before the bar
         for i, ch in enumerate("context"):
             rows[2][x - 8 + i] = Cell(ch, p["dim"])
     for i, cell in enumerate(bar(pct, n, p, heat, head, trail, glint, afterglow, slam.a / 100 * n, kind)):

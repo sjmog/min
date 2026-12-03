@@ -1348,9 +1348,9 @@ class InputArea:
     def _stage(self) -> Fragments:
         if not self.slam:
             return []
-        width = self._width()
-        n = meter.bar_width(width, self.bar_kind)               # from the right, where a context bar would sit
-        rows = meter.stage(self.slam, width, self.host.palette, (max(0, width - n - 2), n), kind=self.bar_kind)
+        width = self._width()                                   # the bar plays where it stands: no bar rests elsewhere
+        rows = meter.stage(self.slam, width, self.host.palette, (10, meter.bar_width(width, self.bar_kind) or 12),
+                           kind=self.bar_kind)
         out: Fragments = []
         for i, row in enumerate(rows):
             if i:

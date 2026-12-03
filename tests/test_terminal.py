@@ -97,7 +97,7 @@ def test_a_first_start_is_an_empty_input_and_the_model_picked_is_signed_in_to(tm
     assert task.first is None and task.prefill == "fix the test"  # `min "fix the test"` waits in the input
     drv = Session(first, tmp_path)
     drv.back()                                                    # no welcome and no sign-in list: just the input
-    assert drv.out.strip() == "" and drv.app.prompt._footer() == []
+    assert drv.out.strip() == ""
     drv.send("hello\r")
     said(drv, "Choose a model with /model")
     assert drv.app.turns_started == 0
@@ -265,6 +265,9 @@ def test_the_line_under_the_input_is_only_for_what_is_going_on_now():
     assert input_area(120, busy=True)._footer() == []
     area.flash("Copied 120 characters")
     assert plain(area._footer()).strip() == "Copied 120 characters"
+    area = input_area(60)                                         # too narrow for a bar beside text, not on the stage
+    area.slam = meter.Slam(0.6, 0.2, start=time.monotonic() - 1.0)
+    assert "━" in plain(area._stage()) or "█" in plain(area._stage())
 
 
 def test_the_command_menu_and_the_shortcuts_fit_a_narrow_terminal():

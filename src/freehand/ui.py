@@ -1317,9 +1317,8 @@ class Interactive:
     def activity(self) -> tui.Fragments:
         """While the model works: a dot that breathes in the accent; what the model is doing (the reasoning
         step by its title, writing, running a command) with a band of light running along it; how long the turn
-        has taken, how much has streamed and the key that stops it (here, since a narrow footer has no room for
-        it). Under it the command that is running, with its own clock, and the messages waiting for the model's
-        next step."""
+        has taken, how much has streamed and the key that stops it. Under it the command that is running, with its own
+        clock, and the messages waiting for the model's next step."""
         r, p, now, width = self.renderer, self.renderer.p, time.time(), self.c.width
         pulse = 0.5 + 0.5 * math.sin(now * 2 * math.pi / meter.BREATH)
         out: tui.Fragments = [(f"fg:{meter.tint(p['dim'], p['accent'], 0.35 + 0.65 * pulse)}", " " + DOT + " ")]
@@ -2150,7 +2149,7 @@ class Interactive:
             for _ in range(cols):
                 grid.add_column(style="accent", no_wrap=True, min_width=key_w)
                 grid.add_column(style="dim", no_wrap=True, min_width=what_w)
-            for r in range(rows):                        # down the columns, as the footer's `?` lists them
+            for r in range(rows):                        # down the columns, as `?` lists them
                 cells: list[str] = []
                 for c in range(cols):
                     i = c * rows + r
