@@ -4,13 +4,14 @@ from __future__ import annotations
 import io
 import json
 import stat
+import subprocess
 import sys
 
 import pytest
 
 from fakes import FakeResponses, call, say
 from repl_driver import Driver, wait_until
-from freehand import cli, session
+from freehand import cli, session, updates
 from freehand.runtime import auth, providers
 
 
@@ -251,3 +252,19 @@ def test_signing_in_over_ssh_says_how_the_browser_gets_back_and_opens_none(monke
     monkeypatch.delenv("SSH_CONNECTION")
     monkeypatch.delenv("SSH_TTY", raising=False)
     assert cli.remote_sign_in() is None or "container" in cli.remote_sign_in()
+
+
+def test_a_newer_commit_of_the_repository_min_came_from_is_installed(tmp_path, monkeypatch):
+    repo = tmp_path / "min"
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "one"], check=True)
+    first = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    ran, real_run = [], subprocess.run
+    monkeypatch.setattr(updates, "installed_from", lambda: (repo.as_uri(), "HEAD", first))
+    monkeypatch.setattr(updates, "command", lambda prefix, package_file: ["true"])
+    monkeypatch.setattr(updates.subprocess, "run", lambda cmd, **kw: ran.append(cmd) or real_run(cmd, **kw))
+    assert updates.install_newer() is None and ["true"] not in ran          # already the newest
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "two"], check=True)
+    second = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    assert updates.install_newer() == second and ran[-1] == ["true"]

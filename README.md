@@ -18,7 +18,8 @@ Installs `uv` if missing, then `min` with its own Python 3.12. With `uv` already
 uv tool install --python 3.12 git+https://github.com/sjmog/min
 ```
 
-Upgrade with `min update`.
+min keeps itself up to date: a newer version installs in the background and takes over your session the next
+time nothing is typed and no turn runs. `min update` upgrades by hand.
 
 ## First run
 

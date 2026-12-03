@@ -14,6 +14,11 @@ All notable changes to Freehand are recorded here. The format follows
 - The terminal starts on an empty input with no model: a message says to choose one with `/model`, which lists a
   model of each service and signs in to the one picked. There is no welcome banner, and no sign-in list at the start.
 
+### Added
+- min updates itself: a newer commit of the repository it was installed from is installed in the background
+  (checked hourly), and the terminal goes on in it, with the same session, once nothing is typed and no turn runs.
+  `"auto_update": false` in `config.json` turns it off.
+
 ### Removed
 - The browser interface (`min web`) and the desktop app: min is the terminal agent only.
 

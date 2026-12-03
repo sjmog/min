@@ -38,7 +38,7 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
-from freehand import __version__, cli, export, hooks, inputs, meter, session, style, tui, usercommands
+from freehand import __version__, cli, export, hooks, inputs, meter, session, style, tui, updates, usercommands
 from freehand.runtime import auth, providers
 from freehand.runtime.agent import Agent, Cancelled, SessionBusy, image_mime, image_part, plan_signs
 from freehand.snapshots import SnapshotError, Snapshots
@@ -1224,6 +1224,8 @@ class Interactive:
         self.prefill = ""
         self.model_cache: dict[tuple[Any, Any], list[str]] = {}
         self.resumed = False
+        self.updated: str | None = None          # the commit of a newer min, installed and waiting
+        self.going_on = False                    # this one ended so that the newer one goes on
         self.context_estimate: tuple[float, Any] | None = None
         self.hold_lock = threading.RLock()
         self.held: list[tuple[str, dict[str, Any]]] | None = None   # events printed after the stage's line
@@ -1463,6 +1465,8 @@ class Interactive:
             self.c.file.flush()
         if self.resumed and self.agent.items:
             self.replay()
+        if os.environ.get("FREEHAND_UPDATED_TO"):
+            self.renderer.notice(f"Updated min to {os.environ.pop('FREEHAND_UPDATED_TO')[:7]}")
 
     def replay(self, resumed: bool = True, every: bool = False) -> None:
         """The conversation so far, drawn as it looked live: each turn closed by its receipt ("Worked for …", as
@@ -1521,9 +1525,13 @@ class Interactive:
         warm_models(self.agent.cfg)                  # /model and Alt-P then open at once
         self.prompt = self.make_prompt()
         threading.Thread(target=self.follow_output, name="freehand-follow", daemon=True).start()
+        if session.load_settings().get("auto_update", True) is not False:
+            threading.Thread(target=self.update_when_idle, name="freehand-update", daemon=True).start()
         try:
             return self.loop(patch_stdout)
         finally:
+            if self.going_on:                       # the new min draws the session again on this screen
+                self.go_on_in_update()
             if self.log is not None:
                 # prompt_toolkit turns line wrapping off while it draws and back on only in a "done" frame, which
                 # hold_screen skips; left off, every long line in the shell afterwards is cut at the edge.
@@ -1534,6 +1542,25 @@ class Interactive:
                     sys.stdout.write(line.rsplit("\r", 1)[-1] + "\x1b[0m\n")
                 sys.stdout.flush()
                 Console(highlight=False).print(Text(self.goodbye(), style="dim"), soft_wrap=True)
+
+    def update_when_idle(self) -> None:
+        """Installs a newer min in the background (checked hourly), then, the first moment nothing is typed and no
+        turn runs, ends this one so that the new one goes on with the session."""
+        while not self.updated:
+            self.updated = updates.install_newer()
+            if not self.updated:
+                time.sleep(updates.CHECK_EVERY_S)
+        while True:
+            if self.prompt is not None:
+                self.prompt.end_when_idle(tui.UPDATE)
+            time.sleep(1)
+
+    def go_on_in_update(self) -> None:
+        assert self.updated
+        sys.stdout.write("\x1b[?7h\x1b[?25h")           # what prompt_toolkit leaves off; the screen itself stays
+        sys.stdout.flush()
+        os.environ["FREEHAND_UPDATED_TO"] = self.updated
+        os.execv(sys.executable, [sys.executable, "-m", "freehand", "--resume", self.dir.name])
 
     def goodbye(self) -> str:
         """The line left in the terminal: what the session used, and how to come back to it."""
@@ -1575,6 +1602,9 @@ class Interactive:
                 if text == tui.HISTORY:
                     self.search_history()
                     continue
+                if text == tui.UPDATE:
+                    self.going_on = True
+                    break
                 if text == tui.MODEL:                   # Alt-P
                     self.prefill = self.prompt.left
                     self.handle("/model")
@@ -1592,7 +1622,7 @@ class Interactive:
                     self.worker.join(30)
             self.wait_stage(cut=True)
             self.release()
-        if self.log is None:
+        if self.log is None and not self.going_on:
             self.renderer.notice("Session saved · min -c resumes it here")
         return 0
 

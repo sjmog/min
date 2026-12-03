@@ -65,6 +65,7 @@ SPIN = "◜◠◝◞◡◟"                                       # a pen going 
 REWIND = "\x00rewind"                                 # what read() returns for Esc Esc on an empty input
 HISTORY = "\x00history"                               # for Ctrl-R: search what was sent (self.left holds the input)
 MODEL = "\x00model"                                   # Alt-P: open the model picker
+UPDATE = "\x00update"                                 # a newer min is installed: go on in it
 # what pasted text and images stand for in the input until it is sent: removed whole, never in part
 PLACEHOLDER = re.compile(r"\[Pasted text #\d+ \+\d+ lines\]|\[Image #\d+\]")
 # the thread's marks at the start of a log line: left out of what a drag copies
@@ -755,6 +756,14 @@ class InputArea:
         if self.log is not None:
             self.log.offset = 0                # back to the newest output
         return self.app.run()
+
+    def end_when_idle(self, result: str) -> None:
+        """From another thread: read() returns *result*, if nothing is typed and no turn runs at this moment."""
+        def end() -> None:
+            if self.app.is_running and not self.buffer.text and not self.host.busy:
+                self.app.exit(result=result)
+        if self.app.loop is not None:
+            self.app.loop.call_soon_threadsafe(end)
 
     @property
     def vim(self) -> bool:
