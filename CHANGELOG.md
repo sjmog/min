@@ -6,6 +6,8 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ## Unreleased
 
+## [0.2.1] - 2026-12-03
+
 ### Fixed
 - `/model` lists a model of each service until one is chosen, also when an API key is already set (it
   listed the default service's models instead, and failed when that key was refused). A service with a key
