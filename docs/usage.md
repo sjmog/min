@@ -63,9 +63,9 @@ input, and nothing else; `/status` says the model, context use and cost.
 | Key | What it does |
 |---|---|
 | Enter | send; while the model works, the message is queued and goes as the next message once it is done |
-| Enter on an empty input, while the model works | send the first queued message now, for the next step |
-| ↑, ↓ | go through what you sent; past the newest, back to what you were typing |
-| ↑ on an empty input, while the model works | take back the last queued message |
+| Enter on an empty input, with messages queued | send the first queued message now, stopping the model if it works |
+| ↑, ↓ | move between the lines of the input; from its top or bottom line, go through what you sent (queued messages too); past the newest, back to what you were typing |
+| Esc, with messages queued | take the latest queued message out of the queue (↑ still finds it) |
 | Ctrl-R | search what you sent (also while the model works); the pick goes in the input |
 | Ctrl-F | find words in the conversation: Enter or `n` older, `N` newer, Esc closes |
 | Alt-↑, Alt-↓ (Ctrl-↑, Ctrl-↓) | go to your previous or next message in the conversation |
@@ -256,8 +256,10 @@ at API prices, not what you are charged.
 ## Steering a running response
 
 A message you send while the model works is queued: queued messages go one by one, each once the model is done
-with the one before, images included. Enter on an empty input sends the first one now, into the running turn; it
-then normally waits for the model's next step: after the command it is running, before it is called again.
+with the one before, images included. The queue stays above the input until it is sent, also after a turn stopped
+or failed. Enter on an empty input sends the first one now: the model stops, as Esc would stop it, and the message
+is the next turn. Esc takes the latest one out of the queue. A shared `!command`'s output instead normally waits for
+the model's next step: after the command it is running, before it is called again.
 With the GPT-6 family at OpenAI (a ChatGPT sign-in or an OpenAI API key), the interactive
 session instead uses the Responses API's WebSocket mode and sends the message into the response the
 model is writing (`response.steer`). The service lets the model finish the item it is on (a paragraph of its reply,

@@ -9,6 +9,9 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 ### Changed
 
 - The line that closes a turn drops "✓ Worked for" and shows just the time, cost and context.
+- The message queue stays in sight until it is sent, also after a stopped or failed turn, instead of going back in
+  the input. Enter on an empty input stops the model and sends the first queued message at once; Esc takes the
+  latest one out. ↑ no longer takes a queued message back: it moves through the input's lines and your history.
 
 ## [0.2.4] - 2026-12-03
 

@@ -105,7 +105,8 @@ class Host(Protocol):
     def on_paste(self, data: str) -> str: ...
     def paste_image(self) -> str | None: ...
     def expand_last(self) -> None: ...
-    def take_back(self) -> str | None: ...
+    def drop_last(self) -> None: ...
+    def send_now(self) -> None: ...
 
 
 def fit(text: str, width: int) -> str:
@@ -885,19 +886,6 @@ class InputArea:
         self.buffer.reset()
         self.flash("Cleared · ↑ brings it back", 2.0)
 
-    def give_back(self, text: str) -> None:
-        """From the working thread: put *text* in the input, before whatever is being typed there."""
-        def put() -> None:
-            typed = self.buffer.text
-            joined = text + ("\n\n" + typed if typed.strip() else "")
-            self.buffer.restore_document(Document(joined, len(text)))
-            self.app.invalidate()
-        loop = getattr(self.app, "loop", None)
-        if self.app.is_running and loop is not None:
-            loop.call_soon_threadsafe(put)
-        else:
-            put()
-
     def flash(self, text: str, seconds: float = 4.0) -> None:
         self.flash_text, self.flash_until = text, time.time() + seconds
         self.app.invalidate()
@@ -1030,15 +1018,8 @@ class InputArea:
         def _(event: Any) -> None:
             self._accept_menu()
 
-        # with messages queued while the model works, on an empty input ↑ takes the last one back and Enter sends the
-        # first one into the running turn
-        taking = Condition(lambda: self.host.busy and bool(getattr(self.host, "queued", None)))
-
-        @kb.add("up", filter=~menu & empty & taking & typing)
-        def _(event: Any) -> None:
-            text = self.host.take_back()
-            if text is not None:
-                self.buffer.document = Document(text, len(text))
+        # with messages queued, Enter on an empty input sends the first one now, stopping the model if it works
+        taking = Condition(lambda: bool(getattr(self.host, "queued", None)))
 
         @kb.add("enter", filter=~menu & empty & taking & typing, eager=True)
         def _(event: Any) -> None:
@@ -1054,7 +1035,7 @@ class InputArea:
         def _(event: Any) -> None:
             self.menu_at = (self.menu_at + 1) % len(self.menu)
 
-        @kb.add("up", filter=~menu & ~(empty & taking) & typing & ~helping)
+        @kb.add("up", filter=~menu & typing & ~helping)
         def _(event: Any) -> None:
             self.buffer.auto_up(count=event.arg)
 
@@ -1094,6 +1075,8 @@ class InputArea:
                 self.menu_closed = True
             elif self.help:
                 self.help = False
+            elif getattr(self.host, "queued", None):
+                self.host.drop_last()
             elif self.host.busy:
                 self.host.interrupt()
             elif time.time() - self.last_esc < 1.0:      # Esc Esc: clear the input, or rewind
@@ -1249,6 +1232,7 @@ class InputArea:
     def _layout(self) -> HSplit:
         busy = Condition(lambda: self.host.busy)
         staging = Condition(lambda: self.slam is not None)
+        queue = Condition(lambda: bool(getattr(self.host, "queued", None)))      # in sight between turns too
 
         def prefix(line: int, wrap: int) -> Fragments:
             if line == 0 and wrap == 0:                 # in shell mode the typed ! is the mark (ShellMark)
@@ -1269,7 +1253,7 @@ class InputArea:
             Window(FormattedTextControl(lambda: [("class:rule", " ┆")] if self.host.busy else []), height=1),
             ConditionalContainer(HSplit([Window(FormattedTextControl(self.host.activity), dont_extend_height=True,
                                                 wrap_lines=False),
-                                         Window(height=1)]), filter=busy & ~staging)])
+                                         Window(height=1)]), filter=(busy | queue) & ~staging)])
         return HSplit([
             ConditionalContainer(Window(FormattedTextControl(self._stage), height=meter.STAGE_ROWS), filter=staging),
             Window(char="─", height=1, style=rule),
