@@ -90,14 +90,6 @@ def test_both_palettes_have_their_roles_and_every_colour_can_be_read():
         assert 1.5 <= contrast(p["rule"], GROUND[name]) < contrast(p["dim"], GROUND[name])   # there, and quiet
 
 
-def test_the_context_bar_is_one_calm_colour():
-    for p in (DARK, LIGHT):
-        bar = meter.footer(1.0, 24, p)
-        assert {c.fg for c in bar[:24]} == {p["accent"].lower()}                 # full: every cell, in the accent
-        half = meter.footer(0.5, 24, p)
-        assert {c.fg for c in half[:12]} == {p["accent"].lower()} and {c.fg for c in half[12:24]} == {p["rule"]}
-
-
 def test_a_first_start_is_an_empty_input_and_the_model_picked_is_signed_in_to(tmp_path, isolated_home, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     first = session.create(tmp_path, interactive=True, default_model=False)
@@ -105,7 +97,7 @@ def test_a_first_start_is_an_empty_input_and_the_model_picked_is_signed_in_to(tm
     assert task.first is None and task.prefill == "fix the test"  # `min "fix the test"` waits in the input
     drv = Session(first, tmp_path)
     drv.back()                                                    # no welcome and no sign-in list: just the input
-    assert drv.out.strip() == "" and drv.app.footer_parts()[0] == ""
+    assert drv.out.strip() == ""
     drv.send("hello\r")
     said(drv, "Choose a model with /model")
     assert drv.app.turns_started == 0
@@ -259,43 +251,29 @@ def test_the_activity_line_names_the_running_command_and_times_it(tmp_path, monk
 
 
 # ---- the input area ---------------------------------------------------------------------------------------------- #
-def input_area(columns, footer, busy=False, commands=None):
-    host = SimpleNamespace(busy=busy, palette=DARK, footer_parts=lambda: footer, activity=lambda: [],
+def input_area(columns, busy=False, commands=None):
+    host = SimpleNamespace(busy=busy, palette=DARK, activity=lambda: [],
                            interrupt=lambda: None, on_paste=lambda d: d, paste_image=lambda: None,
                            expand_last=lambda: None)
     return tui.InputArea(host, commands=commands or {}, files=None, history=InMemoryHistory(),
                          style=style.pt_style(DARK), input=create_pipe_input().__enter__(), output=Sized(columns))
 
 
-def test_the_footer_gives_up_the_least_important_first_as_the_terminal_narrows():
-    parts = ("gpt-6.1-sol · high", 0.42, "≈$1.23")
-    area = input_area(160, parts)
-    wide = plain(area._footer())
-    assert wide.startswith("  gpt-6.1-sol · high   ? for shortcuts")
-    assert wide.count("━") == meter.bar_width(160, area.bar_kind)
-    assert wide.rstrip().endswith("42%   ≈$1.23")
-    at_100 = plain(input_area(100, parts)._footer())
-    assert tui.BAR_MIN <= at_100.count("━") < meter.bar_width(100, area.bar_kind)    # a shorter bar first
-    assert "≈$1.23" in at_100 and "? for shortcuts" in at_100
-    assert plain(input_area(80, parts)._footer()).split()[-4:] == ["context", "━" * 16, "42%", "≈$1.23"]
-    at_60 = plain(input_area(60, parts)._footer())
-    assert at_60.split() == "gpt-6.1-sol · high ? for shortcuts 42% context".split()   # no room for a bar or cost
-    assert plain(input_area(40, parts)._footer()).split() == "gpt-6.1-sol · high 42% context".split()  # nor a hint
-    assert plain(input_area(30, parts)._footer()).split() == "gpt-6.1-sol · high".split()
-    for columns in (160, 120, 100, 80, 60, 30, 20):
-        area = input_area(columns, parts)
-        assert get_cwidth(plain(area._footer())) <= columns
-        area.flash("Copied 120 characters")
-        assert "Copied 120 characters" in plain(area._footer()) or columns == 20     # what was just said stays
-        assert get_cwidth(plain(area._footer())) <= max(columns, 23)
-    busy = plain(input_area(120, parts, busy=True)._footer())
-    assert "enter queues a message" in busy and "? for shortcuts" not in busy
+def test_the_line_under_the_input_is_only_for_what_is_going_on_now():
+    area = input_area(120)
+    assert area._footer() == []                                   # no model, context or cost: no line at all
+    assert input_area(120, busy=True)._footer() == []
+    area.flash("Copied 120 characters")
+    assert plain(area._footer()).strip() == "Copied 120 characters"
+    area = input_area(60)                                         # too narrow for a bar beside text, not on the stage
+    area.slam = meter.Slam(0.6, 0.2, start=time.monotonic() - 1.0)
+    assert "━" in plain(area._stage()) or "█" in plain(area._stage())
 
 
 def test_the_command_menu_and_the_shortcuts_fit_a_narrow_terminal():
     from prompt_toolkit.document import Document
     for columns in (60, 80, 120):
-        area = input_area(columns, ("m", None, ""), commands=ui.COMMANDS)
+        area = input_area(columns, commands=ui.COMMANDS)
         area.buffer.set_document(Document("/", 1))
         menu = plain(area._menu()).split("\n")
         assert menu[0].startswith(" ❯ /diff") and menu[1].startswith("   /undo")     # the row Enter takes is marked

@@ -204,8 +204,8 @@ def context_share(agent: Agent) -> float | None:
     return min(1.0, used / window) if window and used else None
 
 
-def footer_parts(agent: Agent) -> tuple[str, str]:
-    """The footer around its context bar: model and effort before it, cost after."""
+def model_and_cost(agent: Agent) -> tuple[str, str]:
+    """The model and its effort, and the cost so far (when there is one worth saying)."""
     m, cfg = agent.meta, agent.cfg
     after = []
     if cost_text(agent, long=False) and m.get("cost_usd", 0) >= 0.01:
@@ -1317,9 +1317,8 @@ class Interactive:
     def activity(self) -> tui.Fragments:
         """While the model works: a dot that breathes in the accent; what the model is doing (the reasoning
         step by its title, writing, running a command) with a band of light running along it; how long the turn
-        has taken, how much has streamed and the key that stops it (here, since a narrow footer has no room for
-        it). Under it the command that is running, with its own clock, and the messages waiting for the model's
-        next step."""
+        has taken, how much has streamed and the key that stops it. Under it the command that is running, with its own
+        clock, and the messages waiting for the model's next step."""
         r, p, now, width = self.renderer, self.renderer.p, time.time(), self.c.width
         pulse = 0.5 + 0.5 * math.sin(now * 2 * math.pi / meter.BREATH)
         out: tui.Fragments = [(f"fg:{meter.tint(p['dim'], p['accent'], 0.35 + 0.65 * pulse)}", " " + DOT + " ")]
@@ -1363,10 +1362,6 @@ class Interactive:
         if self.context_estimate and self.context_estimate[1] == self.agent.meta.get("last_context_tokens"):
             return self.context_estimate[0]
         return context_share(self.agent)
-
-    def footer_parts(self) -> tuple[str, float | None, str]:
-        head, tail = footer_parts(self.agent)
-        return head, self.context_level(), tail
 
     def interrupt(self) -> None:
         if self.busy:
@@ -1498,7 +1493,7 @@ class Interactive:
         close()
         if not resumed:
             return
-        head, tail = footer_parts(self.agent)
+        head, tail = model_and_cost(self.agent)
         share = context_share(self.agent)
         self.renderer.notice(f"Resumed · {self.agent.meta['turn']} model calls so far · {head}"
                              + (f" · {share:.0%} context" if share else "") + (f" · {tail}" if tail else ""))
@@ -2154,7 +2149,7 @@ class Interactive:
             for _ in range(cols):
                 grid.add_column(style="accent", no_wrap=True, min_width=key_w)
                 grid.add_column(style="dim", no_wrap=True, min_width=what_w)
-            for r in range(rows):                        # down the columns, as the footer's `?` lists them
+            for r in range(rows):                        # down the columns, as `?` lists them
                 cells: list[str] = []
                 for c in range(cols):
                     i = c * rows + r

@@ -2,10 +2,9 @@
 
 Everything the agent prints scrolls above. Below it, while the model works, the thread's live end: an activity line
 (what it is doing, for how long, what is queued); then the input between two rules; then either suggestions for `/`
-commands and `@` files, the shortcut list (`?`), or a footer with the model, the context bar and cost on the left and
-hints on the right.
-When the model shrinks its context the bar moves up to a stage above the input, plays a slam there (meter.py) and
-moves back.
+commands and `@` files, the shortcut list (`?`), or a line for what is going on right now (a search, vim's normal
+mode, shell mode, something just said), when something is.
+When the model shrinks its context a context bar plays a slam on a stage above the input (meter.py).
 """
 from __future__ import annotations
 
@@ -60,7 +59,6 @@ OSC = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
 # new line. prompt_toolkit reads the xterm ones as a plain Enter, which sent a half-written message.
 for _mod in "235":
     ANSI_SEQUENCES[f"\x1b[13;{_mod}u"] = ANSI_SEQUENCES[f"\x1b[27;{_mod};13~"] = Keys.ControlJ
-BAR_MIN = 8                                           # cells: a context bar shorter than this is a percentage instead
 SPIN = "◜◠◝◞◡◟"                                       # a pen going round, for something being waited for
 REWIND = "\x00rewind"                                 # what read() returns for Esc Esc on an empty input
 HISTORY = "\x00history"                               # for Ctrl-R: search what was sent (self.left holds the input)
@@ -103,7 +101,6 @@ class Host(Protocol):
     palette: dict[str, str]
 
     def activity(self) -> Fragments: ...
-    def footer_parts(self) -> tuple[str, float | None, str]: ...
     def interrupt(self) -> None: ...
     def on_paste(self, data: str) -> str: ...
     def paste_image(self) -> str | None: ...
@@ -718,7 +715,6 @@ class InputArea:
         self.last_ctrl_c = 0.0
         self.last_esc = 0.0
         self.slam: meter.Slam | None = None
-        self.bar_origin = (0, 12)                          # where the footer's bar is: (column, cells)
         self.bar_kind = "wide"                             # meter.KINDS
         self.log = log
         self.app = Application(layout=Layout(self._layout() if log is None else HSplit([log.window(), self._layout()]),
@@ -1270,7 +1266,8 @@ class InputArea:
             ConditionalContainer(Window(FormattedTextControl(self._help), dont_extend_height=True),
                                  filter=Condition(lambda: self.help and not self.menu_visible())),
             ConditionalContainer(Window(FormattedTextControl(self._footer), height=1),
-                                 filter=Condition(lambda: not self.menu_visible() and not self.help)),
+                                 filter=Condition(lambda: not self.menu_visible() and not self.help
+                                                  and bool(self._footer()))),
         ])
 
     def _width(self) -> int:
@@ -1332,68 +1329,28 @@ class InputArea:
             out.pop()
         return out
 
-    def _hints(self) -> Fragments:
+    def _footer(self) -> Fragments:
+        """What is going on right now: something just said (a flash), the search, vim's normal mode or shell mode.
+        Nothing, mostly: then there is no line at all."""
         if self.finding:
             which, count = self.found
             got = (f"{which} of {count}" if count else "no match") if self.find.text else "type to search"
-            return [("class:accent", got), ("class:dim", " · enter/n older · N newer · esc close")]
+            return [("", "  "), ("class:accent", got), ("class:dim", " · enter/n older · N newer · esc close")]
+        if time.time() < self.flash_until:
+            return [("", "  "), ("class:flash", self.flash_text)]
         if self.vim and self.app.vi_state.input_mode != InputMode.INSERT:
-            return [("class:accent", "-- NORMAL --"), ("class:dim", " · i or a to type")]
+            return [("", "  "), ("class:accent", "-- NORMAL --"), ("class:dim", " · i or a to type")]
         if self.shell_mode():
-            return [("class:prompt.shell", "! shell"),
+            return [("", "  "), ("class:prompt.shell", "! shell"),
                     ("class:dim", " · the model sees the output · !! keeps it private")]
-        if self.host.busy:
-            return [("class:dim", "enter queues a message")]
-        return [("class:dim", "? for shortcuts")]
-
-    def _footer(self) -> Fragments:
-        """The model and a hint on the left; context and cost on the right. A row too short for all of it first
-        shortens the bar, then gives things up in this order: the bar (a percentage stays), the cost, the hint, the
-        rest of the right side. Something just said (a flash) takes the hint's place and is never given up. While a
-        slam plays the bar is up on the stage, so its place here stays empty."""
-        width = self._width()
-        model, level, tail = self.host.footer_parts()
-        flash = time.time() < self.flash_until
-        hint: Fragments = [("class:flash", self.flash_text)] if flash and not self.finding else self._hints()
-        flash = flash or bool(self.finding)                 # the search's count is never given up either
-        pieces = [t for t in tail.split(" · ") if t]
-        cost = [t for t in pieces if "$" in t]
-        box = [t for t in pieces if "$" not in t]
-        size = lambda frags: sum(get_cwidth(t) for _, t in frags)            # noqa: E731
-        nominal = meter.bar_width(width, self.bar_kind) if level is not None else 0
-
-        def build(n: int, with_cost: bool, with_hint: bool, with_box: bool) -> tuple[Fragments, Fragments, int, str]:
-            label = "context " if n else f"{round(level * 100)}% context" if level is not None else ""
-            right: Fragments = [("class:dim", label)] if label else []
-            if n:
-                cells = meter.footer(level or 0.0, n, self.host.palette, self.bar_kind)
-                right += [("", " " * len(cells))] if self.slam else [(c.style(), c.ch) for c in cells]
-            for text in (cost if with_cost else []) + (box if with_box else []):
-                right.append(("class:dim", ("   " if right else "") + text))
-            right.append(("", "  "))
-            gap = "   " if model else ""
-            left: Fragments = [("class:dim", "  " + model)] + ([("", gap)] + hint if with_hint else [])
-            return left, right, n, label
-
-        for bar, with_cost, with_hint, with_box in ((True, True, True, True), (False, True, True, True),
-                                                    (False, False, True, True), (False, False, flash, True),
-                                                    (False, False, flash, False)):
-            left, right, n, label = build(nominal if bar else 0, with_cost, with_hint, with_box)
-            over = size(left) + size(right) + 2 - width
-            if over > 0 and n - over >= BAR_MIN:
-                left, right, n, label = build(n - over, with_cost, with_hint, with_box)
-                over = 0
-            if over <= 0:
-                break
-        else:                                                   # narrower still: what was just said, or the model
-            left, right = ([("", "  ")] + hint if flash else [("class:dim", "  " + fit(model, max(width - 4, 1)))]), []
-        self.bar_origin = (max(0, width - size(right)) + get_cwidth(label), n or 12)
-        return left + [("", " " * max(0, width - size(left) - size(right)))] + right
+        return []
 
     def _stage(self) -> Fragments:
         if not self.slam:
             return []
-        rows = meter.stage(self.slam, self._width(), self.host.palette, self.bar_origin, kind=self.bar_kind)
+        width = self._width()                                   # the bar plays where it stands: no bar rests elsewhere
+        rows = meter.stage(self.slam, width, self.host.palette, (10, meter.bar_width(width, self.bar_kind) or 12),
+                           kind=self.bar_kind)
         out: Fragments = []
         for i, row in enumerate(rows):
             if i:
