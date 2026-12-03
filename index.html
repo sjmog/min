@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>min</title>
-  <meta name="description" content="min is a minimal coding agent for the terminal on macOS and Linux, built on Freehand.">
+  <meta name="description" content="min is a minimal coding agent for macOS and Linux.">
   <style>
     :root {
       color-scheme: dark light;
@@ -75,6 +75,15 @@
       font-family: inherit;
     }
 
+    ul {
+      margin: 1rem 0;
+      padding-left: 1.5rem;
+    }
+
+    p + p {
+      margin-top: 1rem;
+    }
+
     .hint {
       margin: 0.9rem 0 0;
       color: var(--muted);
@@ -123,16 +132,24 @@
 
   <main>
     <section class="install" aria-label="Installation">
-      <pre><code>curl -LsSf https://raw.githubusercontent.com/sjmog/min/main/install.sh | sh</code></pre>
-      <pre><code>cd your/project &amp;&amp; min</code></pre>
-      <p class="hint">Type a message, then <code>/model</code> to choose a model and sign in.</p>
+      <pre><code>curl -LsSf https://raw.githubusercontent.com/sjmog/min/main/install.sh | sh
+cd your/project &amp;&amp; min</code></pre>
     </section>
 
-    <p>min is a minimal coding agent for the terminal on macOS and Linux. The model gets a runtime description of about 200 words and exactly one tool: bash. It manages its own context by editing its transcript, with no plan mode, no todo tool, no sub-agents, and no approval prompts; the decisions are left to the model. It opens on an empty input and works with ChatGPT or an API key for OpenAI, Anthropic, OpenRouter, Gemini, DeepSeek, and others. There is no sandbox: the model's commands run with your permissions.</p>
+    <p>min is a minimal coding agent for macOS and Linux.</p>
+    <ul>
+      <li>one tool: bash</li>
+      <li>manages context by editing its own transcript</li>
+      <li>no plan mode</li>
+      <li>no todo tool</li>
+      <li>no sub-agents</li>
+      <li>no approval prompts</li>
+    </ul>
+    <p>min is <a href="https://github.com/microsoft/FreeHand">built on Microsoft Freehand</a> and is the <a href="https://arxiv.org/abs/2612.02442">top-performing agent harness</a> as of December 2026.</p>
   </main>
 
   <footer>
-    <a href="https://github.com/sjmog/min">source on GitHub</a> &middot; <a href="https://github.com/microsoft/FreeHand">built on Freehand</a>
+    <a href="https://github.com/sjmog/min">source on GitHub</a>
   </footer>
 </body>
 </html>
