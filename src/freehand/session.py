@@ -186,7 +186,8 @@ def _settings_lock() -> Iterator[None]:
                 fcntl.flock(f, fcntl.LOCK_UN)
 
 
-def _atomic_write_json(path: Path, data: Any) -> None:
+def write_json(path: Path, data: Any) -> None:
+    """Whole or not at all: a reader, or a process that ends mid-write, never sees half a file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex[:6]}.tmp")
     tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -195,7 +196,7 @@ def _atomic_write_json(path: Path, data: Any) -> None:
 
 def write_settings(data: dict[str, Any]) -> None:
     """Through a temporary file, so that an interrupted write leaves the old settings."""
-    _atomic_write_json(settings_path(), data)
+    write_json(settings_path(), data)
 
 
 CONNECTION_SETTINGS = ("provider", "gateway", "reasoning_effort", *PROVIDER_SETTINGS)
@@ -319,7 +320,7 @@ def refresh_models(token: str, api_base: str, provider: str = providers.RESPONSE
                                                        "input_modalities") if m.get(k) is not None}}
             known[m["slug"]] = merged
         cache = {"fetched": time.time(), "models": known}
-        _atomic_write_json(auth.home() / "models.json", cache)
+        write_json(auth.home() / "models.json", cache)
     return models
 
 
@@ -366,7 +367,7 @@ def sync_catalog(url: str | None = None, timeout: float = 15.0) -> int:
         for slug, entry in updates.items():
             prev = known.get(slug) if isinstance(known.get(slug), dict) else {}
             known[slug] = {**prev, **entry}
-        _atomic_write_json(auth.home() / "models.json", {"fetched": time.time(), "catalog_synced": time.time(),
+        write_json(auth.home() / "models.json", {"fetched": time.time(), "catalog_synced": time.time(),
                                                           "models": known})
     return len(updates)
 
@@ -589,7 +590,7 @@ def set_title(d: Path, title: str) -> None:
     path = d / "session.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     data["title"] = title
-    path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+    write_json(path, data)
 
 
 TITLE_PROMPT = ("You name conversations. Given the start of one, reply with a title for it and nothing else: at most "

@@ -572,7 +572,9 @@ def test_diff_shows_what_the_files_changed_since_the_last_message(tmp_path):
 
 def test_a_newer_min_goes_on_with_the_session_once_nothing_is_typed(tmp_path, monkeypatch):
     installed = threading.Event()
-    monkeypatch.setattr(updates, "install_newer", lambda: installed.wait() and "4f1c2e9a7b")
+    monkeypatch.setattr(updates, "installed_from", lambda: ("https://example.com/min", "0a1b2c3d4e"))
+    monkeypatch.setattr(updates, "newer_than", lambda running: installed.wait() and "4f1c2e9a7b")
+    monkeypatch.setattr(tui, "IDLE_S", 1.0)
     went_on = []
     monkeypatch.setattr(os, "execv", lambda path, argv: went_on.append(argv))
     d = session.create(tmp_path, interactive=True)
@@ -583,9 +585,13 @@ def test_a_newer_min_goes_on_with_the_session_once_nothing_is_typed(tmp_path, mo
     time.sleep(2.5)
     assert not went_on and drv.app.prompt.app.is_running
     drv.send("\x15")                                   # Ctrl-U: the input is empty again
+    time.sleep(0.4)
+    assert not went_on                                 # a key was just pressed: it waits for IDLE_S without one
     wait_until(lambda: went_on, what="the newer min")
     drv.thread.join(20)
-    assert went_on[0][-2:] == ["--resume", d.name] and drv.rc == 0
+    cfg = drv.app.agent.cfg                            # what it ran with, kept though the session's own file differs
+    assert went_on[0][1:] == ["--resume", d.name, "--model", cfg["model"], "--effort", cfg["reasoning_effort"]]
+    assert drv.rc == 0
     assert os.environ.pop("FREEHAND_UPDATED_TO") == "4f1c2e9a7b"
     assert "Session saved" not in drv.out
 

@@ -66,6 +66,7 @@ REWIND = "\x00rewind"                                 # what read() returns for 
 HISTORY = "\x00history"                               # for Ctrl-R: search what was sent (self.left holds the input)
 MODEL = "\x00model"                                   # Alt-P: open the model picker
 UPDATE = "\x00update"                                 # a newer min is installed: go on in it
+IDLE_S = 60.0                                         # no key and no turn for this long: it can take over
 # what pasted text and images stand for in the input until it is sent: removed whole, never in part
 PLACEHOLDER = re.compile(r"\[Pasted text #\d+ \+\d+ lines\]|\[Image #\d+\]")
 # the thread's marks at the start of a log line: left out of what a drag copies
@@ -733,6 +734,8 @@ class InputArea:
                 copy_to_clipboard(text, self.app.output)
                 self.flash(f"Copied {len(text)} characters", 2.0)
             log.on_copy = copied
+        self.last_active, self.editing = time.monotonic(), False
+        self.app.key_processor.before_key_press += lambda _: setattr(self, "last_active", time.monotonic())
         self.app.ttimeoutlen = 0.1            # a lone Esc acts at once; Esc then Enter still adds a line
         self.app.timeoutlen = 0.15            # (Esc is also the start of Esc-Enter: wait for that only briefly)
         threading.Thread(target=self._animate, daemon=True).start()
@@ -758,12 +761,17 @@ class InputArea:
         return self.app.run()
 
     def end_when_idle(self, result: str) -> None:
-        """From another thread: read() returns *result*, if nothing is typed and no turn runs at this moment."""
+        """From another thread, called every second or so: read() returns *result* once nothing is typed, the editor
+        (Ctrl-G) is closed, and no key has been pressed and no turn has run for IDLE_S."""
         def end() -> None:
-            if self.app.is_running and not self.buffer.text and not self.host.busy:
+            now = time.monotonic()
+            if self.host.busy or self.buffer.text or self.editing:
+                self.last_active = now
+            elif self.app.is_running and now - self.last_active >= IDLE_S:
                 self.app.exit(result=result)
-        if self.app.loop is not None:
-            self.app.loop.call_soon_threadsafe(end)
+        loop = self.app.loop
+        if loop is not None:
+            loop.call_soon_threadsafe(end)
 
     @property
     def vim(self) -> bool:
@@ -830,6 +838,7 @@ class InputArea:
                     out.flush()
 
         async def edit() -> None:
+            self.editing = True
             try:
                 code = await run_in_terminal(run, in_executor=True)
                 if code is None:
@@ -840,6 +849,7 @@ class InputArea:
                     new = new[:-1] if new.endswith("\n") else new
                     self.buffer.restore_document(Document(new, len(new)))
             finally:
+                self.editing = False
                 os.unlink(path)
                 self.app.renderer.clear()
                 self.app.invalidate()

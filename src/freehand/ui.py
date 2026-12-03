@@ -1525,14 +1525,15 @@ class Interactive:
         warm_models(self.agent.cfg)                  # /model and Alt-P then open at once
         self.prompt = self.make_prompt()
         threading.Thread(target=self.follow_output, name="freehand-follow", daemon=True).start()
-        if session.load_settings().get("auto_update", True) is not False:
-            threading.Thread(target=self.update_when_idle, name="freehand-update", daemon=True).start()
+        running = updates.installed_from()
+        if running and session.load_settings().get("auto_update", True) is not False:
+            threading.Thread(target=self.update_when_idle, args=(running[1],), name="freehand-update", daemon=True).start()
         try:
             return self.loop(patch_stdout)
         finally:
-            if self.going_on:                       # the new min draws the session again on this screen
+            if self.going_on:                       # the new min draws the session again
                 self.go_on_in_update()
-            if self.log is not None:
+            elif self.log is not None:
                 # prompt_toolkit turns line wrapping off while it draws and back on only in a "done" frame, which
                 # hold_screen skips; left off, every long line in the shell afterwards is cut at the edge.
                 sys.stdout.write("\x1b[?1049l\x1b[?7h\x1b[?25h")
@@ -1543,11 +1544,11 @@ class Interactive:
                 sys.stdout.flush()
                 Console(highlight=False).print(Text(self.goodbye(), style="dim"), soft_wrap=True)
 
-    def update_when_idle(self) -> None:
-        """Installs a newer min in the background (checked hourly), then, the first moment nothing is typed and no
-        turn runs, ends this one so that the new one goes on with the session."""
+    def update_when_idle(self, running: str) -> None:
+        """Installs a newer min in the background (checked hourly), then, once nothing has been typed and no turn
+        has run for a minute, ends this one so that the new one goes on with the session."""
         while not self.updated:
-            self.updated = updates.install_newer()
+            self.updated = updates.newer_than(running)
             if not self.updated:
                 time.sleep(updates.CHECK_EVERY_S)
         while True:
@@ -1556,11 +1557,22 @@ class Interactive:
             time.sleep(1)
 
     def go_on_in_update(self) -> None:
+        """The new min, on this session. Should it fail to start, the shell is left as it was before min started."""
         assert self.updated
-        sys.stdout.write("\x1b[?7h\x1b[?25h")           # what prompt_toolkit leaves off; the screen itself stays
+        self._wait_snapshot()                          # its messages.json is written when it ends
+        sys.stdout.write(("\x1b[?1049l" if self.log is not None else "") + "\x1b[?7h\x1b[?25h")
         sys.stdout.flush()
         os.environ["FREEHAND_UPDATED_TO"] = self.updated
-        os.execv(sys.executable, [sys.executable, "-m", "freehand", "--resume", self.dir.name])
+        model, effort = self.agent.cfg.get("model"), self.agent.cfg.get("reasoning_effort")
+        try:
+            os.chdir(self.cwd)                         # where /resume took this session, the folder it works in
+            # the min command, not `python -m`, which would import a project's own json.py or token.py first
+            os.execv(sys.argv[0], [sys.argv[0], "--resume", self.dir.name,
+                                   *(["--model", str(model)] if model else []),
+                                   *(["--effort", str(effort)] if effort else [])])
+        except OSError:
+            os.environ.pop("FREEHAND_UPDATED_TO")
+            print(f"min could not restart after updating; min --resume {self.dir.name} goes on")
 
     def goodbye(self) -> str:
         """The line left in the terminal: what the session used, and how to come back to it."""
@@ -1943,7 +1955,7 @@ class Interactive:
         path = self.dir / "config.json"
         cfg = json.loads(path.read_text(encoding="utf-8"))
         cfg[key] = value
-        path.write_text(json.dumps(cfg, indent=1) + "\n", encoding="utf-8")
+        session.write_json(path, cfg)
 
     def set_config(self, key: str, value: Any) -> None:
         self.set_session_config(key, value)
