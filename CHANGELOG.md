@@ -6,6 +6,10 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ## Unreleased
 
+### Changed
+
+- The line that closes a turn drops "✓ Worked for" and shows just the time, cost and context.
+
 ## [0.2.4] - 2026-12-03
 
 ### Changed

@@ -200,7 +200,7 @@ def status_text(agent: Agent) -> str:
 
 def receipt(agent: Agent, elapsed: float, spent_before: float) -> str:
     """The line that closes a turn: how long it took, what it cost and how full the context is now."""
-    parts = [f"Worked for {tui.duration(elapsed)}"]
+    parts = [tui.duration(elapsed)]
     m = agent.meta
     if m.get("cost_known", True) and m.get("input_tokens"):
         parts.append(("≈" if m.get("auth") == "chatgpt" else "") + f"${m['cost_usd'] - spent_before:.2f}")
@@ -1482,7 +1482,7 @@ class Interactive:
                                  else f"Updated min to {to[:7]}")
 
     def replay(self, resumed: bool = True, every: bool = False) -> None:
-        """The conversation so far, drawn as it looked live: each turn closed by its receipt ("Worked for …", as
+        """The conversation so far, drawn as it looked live: each turn closed by its receipt (as
         long as it took from your message to its last step), or by how it ended. The last REPLAY_STEPS steps, unless
         *every* (ctrl+o draws them all)."""
         entries = [e for e in export.timeline(self.dir) if e["kind"] not in ("step", "shared", "refusal")]
@@ -1498,8 +1498,8 @@ class Interactive:
 
         def close() -> None:
             if r.in_turn:
-                took = f"Worked for {tui.duration(last - started)}" if started and last and last >= started else "Done"
-                r.close_turn(Text.assemble(("✓ ", "ok"), (took, "dim")))
+                took = tui.duration(last - started) if started and last and last >= started else "Done"
+                r.close_turn(Text(took, "dim"))
 
         for e in entries:
             if e["kind"] == "user" and not e.get("queued"):
@@ -1972,7 +1972,7 @@ class Interactive:
         elif status not in ("replied", "done"):
             self.renderer.close_turn(Text(f"{status}: {summary}", style="err"))
         else:
-            self.renderer.close_turn(Text.assemble(("✓ ", "ok"), (receipt(self.agent, elapsed, spent), "dim")))
+            self.renderer.close_turn(Text(receipt(self.agent, elapsed, spent), "dim"))
             if not getattr(self, "titling", False) and session.auto_titles():
                 self.titling = True                       # one try per session opened: a failed one is not repeated
                 threading.Thread(target=session.auto_title, args=(self.dir,), name="freehand-title", daemon=True).start()

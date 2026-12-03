@@ -31,7 +31,7 @@ def test_quitting_gives_the_terminal_back_as_it_was(started):
     # prints mouse movements as text.
     started.wait_for("─" * 20)
     started.send("hi\r")
-    started.wait_for("Worked for")                         # Ctrl-D quits only once the turn is over
+    started.wait_for("% context")                         # Ctrl-D quits only once the turn is over
     started.send("\x04")
     assert started.wait_exit() == 0
     assert started.mode(1049) is False                      # the alternate screen is left
@@ -101,7 +101,7 @@ def test_a_task_after_freehand_is_the_first_message(tmp_path, isolated_home):
                environment(tmp_path, isolated_home, OPENAI_API_KEY="sk-test"))
     try:
         term.wait_for("on it")
-        term.wait_for("Worked for")
+        term.wait_for("% context")
         term.wait_for("─" * 20)
         term.send("\x04")
         assert term.wait_exit() == 0

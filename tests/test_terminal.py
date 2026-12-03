@@ -716,8 +716,8 @@ def test_a_checkout_reloads_once_its_source_is_saved_and_it_still_imports(tmp_pa
 def test_a_turn_ends_with_how_long_it_took_what_it_cost_and_how_full_the_context_is():
     agent = SimpleNamespace(meta={"cost_usd": 0.53, "input_tokens": 9000, "last_context_tokens": 74_000},
                             cfg={"context_window": 200_000})
-    assert ui.receipt(agent, 12, 0.49) == "Worked for 12s · $0.04 · 37% context"
+    assert ui.receipt(agent, 12, 0.49) == "12s · $0.04 · 37% context"
     agent.meta["auth"] = "chatgpt"                                     # a subscription: what it would cost at the API
-    assert ui.receipt(agent, 12, 0.49) == "Worked for 12s · ≈$0.04 · 37% context"
+    assert ui.receipt(agent, 12, 0.49) == "12s · ≈$0.04 · 37% context"
     agent.meta.update(cost_known=False, last_context_tokens=0)          # nothing known is left out
-    assert ui.receipt(agent, 12, 0.49) == "Worked for 12s"
+    assert ui.receipt(agent, 12, 0.49) == "12s"
