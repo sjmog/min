@@ -8,7 +8,7 @@ do the same.
 ```bash
 uv sync --extra dev            # set up
 uv run pyflakes src tests      # lint; must print nothing
-uv run pytest -q               # all tests, offline, about one minute
+uv run pytest -q               # all tests, offline, in parallel, about 15 seconds
 uv run pytest -q tests/test_runtime.py -k <name>   # one test
 ```
 
