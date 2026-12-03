@@ -279,6 +279,12 @@ def input_area(columns, busy=False, commands=None):
                          style=style.pt_style(DARK), input=create_pipe_input().__enter__(), output=Sized(columns))
 
 
+def test_the_input_has_a_rule_above_it_and_none_below():
+    from prompt_toolkit.layout import Window
+    rules = [c for c in input_area(120)._layout().children if isinstance(c, Window) and c.char == "─"]
+    assert len(rules) == 1
+
+
 def test_the_line_under_the_input_is_only_for_what_is_going_on_now():
     area = input_area(120)
     assert area._footer() == []                                   # no model, context or cost: no line at all

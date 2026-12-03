@@ -6,6 +6,9 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ## Unreleased
 
+### Changed
+- The input has a rule only above it; the one below is gone.
+
 ## [0.2.2] - 2026-12-03
 
 ### Changed
