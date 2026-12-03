@@ -920,16 +920,17 @@ def cmd_update(args: argparse.Namespace) -> int:
     """The newest release, installed with the tool that installed min."""
     import freehand
     from freehand import updates
-    repository = (updates.installed_from() or (updates.SOURCE,))[0]
-    release = updates.newest_release(repository)
-    cmd = updates.command(repository, release or "")
-    if cmd is None:
+    install = updates.installer()
+    if install is None:
         print(f"min {__version__} runs from a source checkout at {Path(freehand.__file__).resolve().parents[2]}; "
               "update it with git pull.")
         return 0
+    repository = (updates.installed_from() or (updates.SOURCE,))[0]
+    release = updates.newest_release(repository)
     if release is None:
         print(f"No release of min found at {repository} (is git installed, and the network there?).", file=sys.stderr)
         return 1
+    cmd = [*install, f"git+{repository}@{release}"]
     if not shutil.which(cmd[0]) and not Path(cmd[0]).is_absolute():
         print(f"min was installed with {cmd[0]}, which is not on PATH. Run: {' '.join(cmd)}", file=sys.stderr)
         return 1

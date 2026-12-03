@@ -255,27 +255,30 @@ def test_signing_in_over_ssh_says_how_the_browser_gets_back_and_opens_none(monke
 
 
 def test_min_installs_its_newest_release_not_whatever_is_on_main(tmp_path, monkeypatch):
-    repo, installed = tmp_path / "min", tmp_path / "installed"          # installed: "<release> <commit>", as uv records
+    repo, installed = tmp_path / "min", tmp_path / "installed"          # installed: "<release>|<commit>", as uv records
     git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
-           "-c", "core.hooksPath=/dev/null"]
+           "-c", "tag.gpgSign=false", "-c", "core.hooksPath=/dev/null"]
     commit = lambda message: subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", message], check=True)
     sha = lambda ref: subprocess.run([*git, "rev-parse", ref], capture_output=True, text=True).stdout.strip()
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
     commit("one")
+    installed.write_text(f"|{sha('HEAD')}")                                 # installed before there were releases
+    running = sha("HEAD")
+    monkeypatch.setattr(updates, "installed_from", lambda: (repo.as_uri(), *installed.read_text().strip().split("|")))
+    # what `uv tool install git+<repository>@<release>` leaves behind: the release and its commit
+    monkeypatch.setattr(updates, "installer", lambda: ["sh", "-c", f'r="${{1##*@}}"; echo "$r|$(git -C \'{repo}\' '
+                        f'rev-parse "$r")" > \'{installed}\'', "sh"])
+    assert updates.newer_than(running) is None                                   # no release yet
     subprocess.run([*git, "tag", "v0.9.0"], check=True)
-    installed.write_text(f"v0.9.0 {sha('v0.9.0')}")
-    running = sha("v0.9.0")
-    monkeypatch.setattr(updates, "installed_from", lambda: (repo.as_uri(), *installed.read_text().split()))
-    monkeypatch.setattr(updates, "command", lambda repository, release:     # what uv tool install does with the tag
-                        ["sh", "-c", f"echo {release} $(git -C '{repo}' rev-parse {release}) > '{installed}'"])
-    assert updates.newer_than(running) is None                                   # already the newest release
+    assert updates.newer_than(running) is None             # the first release, of the same commit: nothing to do
+    assert installed.read_text().startswith("v0.9.0|")      # though from now on it is on releases
     commit("merged, not released")
     assert updates.newer_than(running) is None                                   # main moved on: nobody gets it
     commit("two")
     subprocess.run([*git, "tag", "v0.10.0"], check=True)
     assert updates.newest_release(repo.as_uri()) == "v0.10.0"                    # numbers, not letters: 10 > 9
-    assert updates.newer_than(running) == sha("v0.10.0") and installed.read_text().startswith("v0.10.0 ")
-    monkeypatch.setattr(updates, "command", lambda repository, release: ["false"])
+    assert updates.newer_than(running) == sha("v0.10.0") and installed.read_text().startswith("v0.10.0|")
+    monkeypatch.setattr(updates, "installer", lambda: ["false"])
     assert updates.newer_than(running) == sha("v0.10.0")     # another window still on v0.9.0: it goes on in it too
     commit("three")
     subprocess.run([*git, "tag", "v0.10.1"], check=True)

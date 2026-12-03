@@ -20,20 +20,22 @@ CHECK_EVERY_S = 3600
 
 
 def installed_from() -> tuple[str, str, str] | None:
-    """(repository, release, commit) this copy was installed at; None unless it was installed from a release tag
-    (a source checkout, or an install of a branch or commit, stays where it was put)."""
+    """(repository, release, commit) this copy was installed at: release is "" for an install of the repository
+    itself, from before releases. None for a source checkout, or an install of a branch or commit, which stays where
+    it was put."""
     try:
         record = json.loads(importlib.metadata.distribution(DIST).read_text("direct_url.json") or "{}")
     except (importlib.metadata.PackageNotFoundError, ValueError):
         return None
     vcs = record.get("vcs_info") or {}
     release = vcs.get("requested_revision") or ""
-    return (record["url"], release, vcs["commit_id"]) if vcs.get("commit_id") and RELEASE.fullmatch(release) else None
+    return (record["url"], release, vcs["commit_id"]) if vcs.get("commit_id") and (not release or RELEASE.fullmatch(release)) else None
 
 
 def newest_release(repository: str) -> str | None:
     try:
-        out = subprocess.run(["git", "ls-remote", "--tags", "--refs", repository, "v*"], text=True, timeout=60, **away())
+        out = subprocess.run(["git", "ls-remote", "--tags", "--refs", repository, "v*"], text=True, timeout=60,
+                             **away())
     except (OSError, subprocess.TimeoutExpired):
         return None
     found = [m for m in (RELEASE.fullmatch(line.rsplit("refs/tags/", 1)[-1]) for line in out.stdout.splitlines()) if m]
@@ -41,17 +43,17 @@ def newest_release(repository: str) -> str | None:
     return best.group(0) if out.returncode == 0 and best else None
 
 
-def command(repository: str, release: str) -> list[str] | None:
-    """How to install *release* over this installation, with what installed it; None for a source checkout."""
+def installer() -> list[str] | None:
+    """The command that installs a release (`git+<repository>@<release>`, added to it) over this installation, with
+    what installed it; None for a source checkout."""
     import freehand
     if "site-packages" not in Path(freehand.__file__).resolve().parts:
         return None
-    spec = f"git+{repository}@{release}"
     if (Path(sys.prefix) / "uv-receipt.toml").exists():
-        return ["uv", "tool", "install", "--python", f"{sys.version_info[0]}.{sys.version_info[1]}", spec]
+        return ["uv", "tool", "install", "--python", f"{sys.version_info[0]}.{sys.version_info[1]}"]
     if (Path(sys.prefix) / "pipx_metadata.json").exists():
-        return ["pipx", "install", "--force", spec]
-    return [sys.executable, "-m", "pip", "install", "--force-reinstall", spec]
+        return ["pipx", "install", "--force"]
+    return [sys.executable, "-m", "pip", "install", "--force-reinstall"]
 
 
 def newer_than(running: str) -> str | None:
@@ -62,11 +64,10 @@ def newer_than(running: str) -> str | None:
         return None
     repository, release, installed = source
     if installed == running:
-        newest = newest_release(repository)
-        upgrade = command(repository, newest) if newest and newest != release else None
-        if upgrade:
+        newest, install = newest_release(repository), installer()
+        if install and newest and newest != release:
             try:
-                subprocess.run(upgrade, timeout=600, **away())
+                subprocess.run([*install, f"git+{repository}@{newest}"], timeout=600, **away())
             except (OSError, subprocess.TimeoutExpired):
                 return None
         installed = (installed_from() or source)[2]

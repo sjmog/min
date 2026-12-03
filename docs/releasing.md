@@ -25,5 +25,5 @@ are a separate, optional nightly workflow and are not release gates.
 1. In a pull request, set the version in both places (`__version__` in `src/freehand/__init__.py` and `VERSION` in
    `src/freehand/runtime/agent.py`) and move the changelog's "Unreleased" entries under it. Merge it.
 2. Install `main` on a clean machine and check sign-in, a small task, interrupt/resume and uninstall:
-   `FREEHAND_INSTALL_SPEC=git+https://github.com/sjmog/min sh install.sh`.
+   `uv tool install --force git+https://github.com/sjmog/min`.
 3. Tag the merge and push the tag: `git tag vX.Y.Z origin/main && git push origin vX.Y.Z`.
