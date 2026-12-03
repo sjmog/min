@@ -18,7 +18,7 @@ from freehand.runtime import agent as runtime
 from freehand.runtime import auth, providers
 
 PROMPT = Path(__file__).resolve().parent / "prompt.md"
-DIST = "freehand-ai"                 # the distribution name; the command and the package are called freehand
+DIST = "min"                        # the distribution name, as uv and pipx know it
 SOURCE = "git+https://github.com/sjmog/min"     # where install.sh builds it from; not on PyPI yet
 CHECK_MODEL = "gpt-6.1-sol"          # live checks use this model by default, not the benchmark model (gpt-6-astra)
 # `min login <service>` saves an API key under the variable the provider reads it from.

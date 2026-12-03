@@ -24,7 +24,7 @@ try:
     from harbor.agents.base import BaseAgent
     from harbor.environments.base import BaseEnvironment
     from harbor.models.agent.context import AgentContext
-except ImportError as exc:      # not a dependency of freehand-ai: only benchmark runs need it, and it needs Python 3.12
+except ImportError as exc:      # not a dependency of min: only benchmark runs need it, and it needs Python 3.12
     raise ImportError("the Harbor adapter needs the harbor package, which Freehand does not install: "
                       "`pip install harbor` (Python 3.12 or later) in the environment that runs `harbor run`") from exc
 

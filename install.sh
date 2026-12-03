@@ -24,6 +24,10 @@ if ! command -v uv >/dev/null 2>&1; then
     export PATH
 fi
 
+# Before the package was called min it was freehand-ai, which also installed `min`: two tools cannot both have it
+if uv tool list 2>/dev/null | awk '/^[^-]/ { tool = $1 } tool == "freehand-ai" && $0 == "- min" { found = 1 } END { exit !found }'; then
+    uv tool uninstall freehand-ai
+fi
 uv tool install --upgrade --python 3.12 "$spec"     # warns, with the fix, if the command directory is not on PATH
 
 bin_dir="$(uv tool dir --bin 2>/dev/null || echo "$HOME/.local/bin")"
