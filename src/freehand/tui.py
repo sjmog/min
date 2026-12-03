@@ -723,7 +723,9 @@ class InputArea:
         self.slam: meter.Slam | None = None
         self.bar_kind = "wide"                             # meter.KINDS
         self.log = log
-        screen = self._layout() if log is None else HSplit([log.window(), self._layout(), Window()])
+        bottom = self._layout()
+        screen = (HSplit([self.activity_area, bottom]) if log is None
+                  else HSplit([log.window(), self.activity_area, Window(), bottom]))
         self.app = Application(layout=Layout(screen,
                                              focused_element=self.input_window),
                                key_bindings=self._bindings(), style=style, erase_when_done=log is None,
@@ -763,14 +765,14 @@ class InputArea:
             self.log.offset = 0                # back to the newest output
         return self.app.run()
 
-    def end_when_idle(self, result: str) -> None:
+    def end_when_idle(self, result: str, idle: float | None = None) -> None:
         """From another thread, called every second or so: read() returns *result* once nothing is typed, the editor
         (Ctrl-G) is closed, and no key has been pressed and no turn has run for IDLE_S."""
         def end() -> None:
             now = time.monotonic()
             if self.host.busy or self.buffer.text or self.editing:
                 self.last_active = now
-            elif self.app.is_running and now - self.last_active >= IDLE_S:
+            elif self.app.is_running and now - self.last_active >= (IDLE_S if idle is None else idle):
                 self.app.exit(result=result)
         loop = self.app.loop
         if loop is not None:
@@ -1262,11 +1264,13 @@ class InputArea:
                                                                       ("class:dim", "search: ")])
         finding = Condition(lambda: self.finding is not None)
         rule = lambda: "class:rule.shell" if self.shell_mode() else "class:rule"     # noqa: E731
-        return HSplit([
+        # the activity follows the transcript; on the full screen the input stays at the bottom
+        self.activity_area = HSplit([
             Window(FormattedTextControl(lambda: [("class:rule", " ┆")] if self.host.busy else []), height=1),
             ConditionalContainer(HSplit([Window(FormattedTextControl(self.host.activity), dont_extend_height=True,
                                                 wrap_lines=False),
-                                         Window(height=1)]), filter=busy & ~staging),
+                                         Window(height=1)]), filter=busy & ~staging)])
+        return HSplit([
             ConditionalContainer(Window(FormattedTextControl(self._stage), height=meter.STAGE_ROWS), filter=staging),
             Window(char="─", height=1, style=rule),
             ConditionalContainer(self.input_window, filter=~finding),

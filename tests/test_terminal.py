@@ -293,7 +293,18 @@ def test_an_empty_input_says_nothing_unless_a_model_must_be_chosen():
     assert plain(area.hint()) == "Choose a model with /model"
 
 
-def test_the_transcript_is_as_tall_as_what_it_holds_so_the_input_follows_it():
+def test_the_activity_follows_the_transcript_and_the_input_stays_at_the_bottom():
+    log = tui.ScreenLog()
+    area = tui.InputArea(SimpleNamespace(busy=True, palette=DARK, activity=lambda: [], interrupt=lambda: None,
+                                         on_paste=lambda d: d, paste_image=lambda: None, expand_last=lambda: None),
+                         commands={}, files=None, history=InMemoryHistory(), style=style.pt_style(DARK),
+                         input=create_pipe_input().__enter__(), output=Sized(120), log=log)
+    log_window, activity, filler, bottom = area.app.layout.container.children
+    assert activity is area.activity_area and filler.preferred_height(120, 30).preferred == 0
+    assert any(isinstance(c, tui.Window) and c.char == "─" for c in bottom.children)
+
+
+def test_the_transcript_is_as_tall_as_what_it_holds_so_the_activity_follows_it():
     log = tui.ScreenLog()
     log.write("one\ntwo\n")
     window = log.window()
@@ -684,3 +695,29 @@ def test_a_link_in_a_reply_reads_as_its_words_and_address_not_as_escape_codes():
     c.print("[link=https://x.example]linked[/link] words")                 # a hyperlink from anywhere else
     shown = ["".join(t for _, t in log._parse(line)).rstrip() for line in log.lines if line.strip()]
     assert shown == ["See the docs (https://example.com/docs) now.", "linked words"]
+
+
+def test_a_checkout_reloads_once_its_source_is_saved_and_it_still_imports(tmp_path, monkeypatch):
+    assert updates.checkout() is not None and updates.imports()          # the tests run from the checkout
+    (tmp_path / "ui.py").write_text("x = 1\n")
+    ended: list[tuple[str, float]] = []
+    prompt = SimpleNamespace(end_when_idle=lambda result, idle: ended.append((result, idle)))
+    app = SimpleNamespace(updated=None, prompt=prompt)
+    monkeypatch.setattr(updates, "imports", lambda: True)
+    threading.Thread(target=ui.Interactive.reload_when_saved, args=(app, tmp_path), daemon=True).start()
+    time.sleep(1.5)
+    assert app.updated is None and not ended                            # nothing saved, nothing to do
+    (tmp_path / "ui.py").write_text("x = 2\n")
+    os.utime(tmp_path / "ui.py", (time.time() + 5, time.time() + 5))
+    wait_until(lambda: ended, what="the reload")
+    assert app.updated == updates.SOURCE_CHANGED and ended[0] == (tui.UPDATE, 0.0)
+
+
+def test_a_turn_ends_with_how_long_it_took_what_it_cost_and_how_full_the_context_is():
+    agent = SimpleNamespace(meta={"cost_usd": 0.53, "input_tokens": 9000, "last_context_tokens": 74_000},
+                            cfg={"context_window": 200_000})
+    assert ui.receipt(agent, 12, 0.49) == "Worked for 12s · $0.04 · 37% context"
+    agent.meta["auth"] = "chatgpt"                                     # a subscription: what it would cost at the API
+    assert ui.receipt(agent, 12, 0.49) == "Worked for 12s · ≈$0.04 · 37% context"
+    agent.meta.update(cost_known=False, last_context_tokens=0)          # nothing known is left out
+    assert ui.receipt(agent, 12, 0.49) == "Worked for 12s"
