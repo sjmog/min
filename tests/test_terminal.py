@@ -293,7 +293,18 @@ def test_an_empty_input_says_nothing_unless_a_model_must_be_chosen():
     assert plain(area.hint()) == "Choose a model with /model"
 
 
-def test_the_transcript_is_as_tall_as_what_it_holds_so_the_input_follows_it():
+def test_the_activity_follows_the_transcript_and_the_input_stays_at_the_bottom():
+    log = tui.ScreenLog()
+    area = tui.InputArea(SimpleNamespace(busy=True, palette=DARK, activity=lambda: [], interrupt=lambda: None,
+                                         on_paste=lambda d: d, paste_image=lambda: None, expand_last=lambda: None),
+                         commands={}, files=None, history=InMemoryHistory(), style=style.pt_style(DARK),
+                         input=create_pipe_input().__enter__(), output=Sized(120), log=log)
+    log_window, activity, filler, bottom = area.app.layout.container.children
+    assert activity is area.activity_area and filler.preferred_height(120, 30).preferred == 0
+    assert any(isinstance(c, tui.Window) and c.char == "─" for c in bottom.children)
+
+
+def test_the_transcript_is_as_tall_as_what_it_holds_so_the_activity_follows_it():
     log = tui.ScreenLog()
     log.write("one\ntwo\n")
     window = log.window()

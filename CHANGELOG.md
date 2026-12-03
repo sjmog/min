@@ -6,6 +6,9 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ## Unreleased
 
+### Changed
+- The input is back at the bottom of the screen; the activity line still follows the transcript.
+
 ## [0.2.3] - 2026-12-03
 
 ### Changed
