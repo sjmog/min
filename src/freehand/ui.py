@@ -2217,7 +2217,8 @@ class Interactive:
         elif cmd == "/help":
             self.help()
         elif cmd == "/model":
-            if not arg and (not self.agent.cfg.get("model") or session.credentials_problem(self.agent.cfg)):
+            first = not self.agent.cfg.get("model") and self.agent.cfg.get("provider") != providers.CHAT
+            if not arg and (first or session.credentials_problem(self.agent.cfg)):
                 arg = self.sign_in_for_model()
             elif not arg:
                 models = self.models()
@@ -2447,12 +2448,17 @@ class Interactive:
         if pick is None:
             return ""
         service = "openai" if pick == 0 else list(session.SERVICES)[pick - 1]
-        if pick == 0 and not auth.Store().has_login():
+        provider, env = session.SERVICES[service]["provider"], session.SERVICES[service]["api_key_env"]
+
+        def signed_in() -> bool:
+            return auth.Store().has_login() if pick == 0 else bool(providers.api_key(env))
+        if not signed_in() and pick == 0:
             self.login_chatgpt()
-        elif pick and not providers.api_key(session.SERVICES[service]["api_key_env"]):
+        elif not signed_in():
             self.login_key(service, default=True)
-        else:
-            cli.use_service(session.SERVICES[service]["provider"], service)
+        if not signed_in():                                   # cancelled: nothing changes
+            return ""
+        session.set_default_provider(provider, cli.preset_settings(provider, service))
         return rows[pick][0] if self.adopt_credentials(switch=True) else ""
 
     def login_chatgpt(self) -> None:
@@ -2512,7 +2518,7 @@ class Interactive:
                 ("Yes", f"new sessions use {label} and its models"),
                 ("No", f"keep the provider you have; `min --provider {provider}` uses this key")],
                 filterable=False) == 0:
-            dropped = cli.use_service(str(provider), service)
+            dropped = session.set_default_provider(str(provider), cli.preset_settings(str(provider), service))
             where = short_path(session.settings_path())
             gone = f" (removed the previous provider's {', '.join(dropped)} from {where})" if dropped else ""
             self.say(f"New sessions use {label}{gone}.", "dim")

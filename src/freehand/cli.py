@@ -104,26 +104,23 @@ def save_key(label: str, provider: str | None, name: str, key: str, default: boo
             f"{name} is not set in the environment."]
     if provider is None:
         return said + [f'Name it in the settings that use it: "api_key_env": "{name}".'], False
-    preset = session.SERVICES.get(service or "") or {}
-    extra = {k: preset[k] for k in ("api_base", "api_key_env", "model") if k in preset and provider == providers.CHAT}
+    extra = preset_settings(provider, service)
     settings = session.load_settings()
     current = settings.get("provider") or providers.RESPONSES
     same_service = current == provider and all(settings.get(k) == v for k, v in extra.items() if k != "model")
     if default or (not same_service and not others):                # the only credential there is: use it
-        dropped = use_service(provider, service)
+        dropped = session.set_default_provider(provider, extra)
         said.append(f"New sessions use {label}" + (f" (removed the previous provider's {', '.join(dropped)} from "
                                                    f"{session.settings_path()})." if dropped else "."))
         return said, False
     return said, not same_service
 
 
-def use_service(provider: str, service: str | None) -> list[str]:
-    """Make new sessions use *provider*, with the preset of *service* for a service reached through openai-chat.
-    Returns the previous provider's settings it removed."""
+def preset_settings(provider: str, service: str | None) -> dict[str, Any]:
+    """The settings a service reached through openai-chat needs besides its provider (its address, key, model)."""
     from freehand import session
     preset = session.SERVICES.get(service or "") or {}
-    extra = {k: preset[k] for k in ("api_base", "api_key_env", "model") if k in preset and provider == providers.CHAT}
-    return session.set_default_provider(provider, extra)
+    return {k: preset[k] for k in ("api_base", "api_key_env", "model") if k in preset and provider == providers.CHAT}
 
 
 def login_key(args: argparse.Namespace, label: str, provider: str | None, name: str) -> int:
