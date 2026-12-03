@@ -204,8 +204,8 @@ def context_share(agent: Agent) -> float | None:
     return min(1.0, used / window) if window and used else None
 
 
-def footer_parts(agent: Agent) -> tuple[str, str]:
-    """The footer around its context bar: model and effort before it, cost after."""
+def model_and_cost(agent: Agent) -> tuple[str, str]:
+    """The model and its effort, and the cost so far (when there is one worth saying)."""
     m, cfg = agent.meta, agent.cfg
     after = []
     if cost_text(agent, long=False) and m.get("cost_usd", 0) >= 0.01:
@@ -1364,10 +1364,6 @@ class Interactive:
             return self.context_estimate[0]
         return context_share(self.agent)
 
-    def footer_parts(self) -> tuple[str, float | None, str]:
-        head, tail = footer_parts(self.agent)
-        return head, self.context_level(), tail
-
     def interrupt(self) -> None:
         if self.busy:
             self.stopping = True
@@ -1498,7 +1494,7 @@ class Interactive:
         close()
         if not resumed:
             return
-        head, tail = footer_parts(self.agent)
+        head, tail = model_and_cost(self.agent)
         share = context_share(self.agent)
         self.renderer.notice(f"Resumed · {self.agent.meta['turn']} model calls so far · {head}"
                              + (f" · {share:.0%} context" if share else "") + (f" · {tail}" if tail else ""))

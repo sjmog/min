@@ -231,11 +231,6 @@ def _block(pct: float, n: int, p: dict[str, str], heat: float, head: float, trai
     return cells
 
 
-def footer(level: float, n: int, p: dict[str, str], kind: str = "line") -> list[Cell]:
-    """The footer's bar at rest, then a space and the percentage."""
-    return bar(level * 100, n, p, kind=kind) + [Cell(" ")] + [Cell(ch, p["dim"]) for ch in f"{round(level * 100):>3}%"]
-
-
 def stage(slam: Slam, width: int, p: dict[str, str], origin: tuple[int, int], now: float | None = None,
           kind: str = "line") -> list[list[Cell]]:
     """The rows between the activity line and the input while a slam plays: sparks, the label, the bar, sparks.
