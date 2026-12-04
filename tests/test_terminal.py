@@ -727,3 +727,27 @@ def test_a_turn_ends_with_how_long_it_took_what_it_cost_and_how_full_the_context
     assert ui.receipt(agent, 12, 0.49) == "12s · ≈$0.04 · 37% context"
     agent.meta.update(cost_known=False, last_context_tokens=0)          # nothing known is left out
     assert ui.receipt(agent, 12, 0.49) == "12s"
+
+
+def test_a_click_on_a_run_of_commands_opens_it_and_another_folds_it():
+    from rich.console import Console
+    from min import ui
+    log = tui.ScreenLog()
+    console = Console(file=log, force_terminal=True, width=80, highlight=False)
+    logc = tui.LogConsole(console, log)
+    r = ui.Renderer(console, live=True, draw_spinner=False)
+    r.logc, r.live_blocks = logc, True
+    args = {"command": "echo hi"}
+    r.tool_start("bash", args)
+    r.tool_end("bash", args, "secret-output-line\n[exit 0, 0.1s]")
+    r.end_group()
+    plain = lambda: "\n".join(log.plain(n) for n in range(log._count()))   # noqa: E731
+    assert "▸" in plain() and "secret-output-line" not in plain()
+    line = next(n for n in range(log._count()) if "▸" in log.plain(n))
+    log.top = 0
+    log.press(line, 5)
+    log.release()
+    assert "▾" in plain() and "secret-output-line" in plain()
+    log.press(line, 5)
+    log.release()
+    assert "▸" in plain() and "secret-output-line" not in plain()

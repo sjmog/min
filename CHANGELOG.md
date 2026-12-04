@@ -6,6 +6,9 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ## Unreleased
 
+- A run of shell commands shows a ▸ chevron; clicking it opens the commands and their output, clicking again
+  folds it. A running command no longer streams its output under the activity line on the full screen.
+
 ## [0.2.5] - 2026-12-03
 
 ### Changed

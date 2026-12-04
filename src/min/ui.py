@@ -339,8 +339,9 @@ class Deferred:
     """A renderable built when it is drawn, at the width it is drawn at: the full screen draws its log again when
     the terminal's width changes (a resize, Cmd+/Cmd-), and what was fitted to the old width is fitted anew."""
 
-    def __init__(self, build: Any, tag: str = "") -> None:
+    def __init__(self, build: Any, tag: str = "", toggle: Any = None) -> None:
         self.build = build
+        self.toggle = toggle                 # a click on its first line opens or folds it (a run of commands)
         self.redraw: Any = None              # set by the full screen's log once printed there
         self.tag = tag                       # "user": a message of yours, which Alt-↑ and Alt-↓ move between
 
@@ -437,6 +438,7 @@ class Commands:
         self.done = False
         self.block: Deferred | None = None
         self.printed = False
+        self.open = False                          # clicked open: every command with its output, as ctrl+o shows
 
 
 def tail_lines(body: str, limit: int, hint: str = "") -> list[str]:
@@ -951,7 +953,7 @@ class Renderer:
             if g is None:
                 self.gap("tool")
                 g = self.group = Commands()
-                g.block = Deferred(lambda: self.group_text(g))
+                g.block = Deferred(lambda: self.group_text(g), toggle=lambda: self.toggle_group(g))
                 if self.live_blocks:
                     self.c.print(g.block, no_wrap=True, crop=False)
                     g.printed = True
@@ -1009,6 +1011,8 @@ class Renderer:
         commands = [c["command"] for c in g.calls]
         running = bool(g.calls) and g.calls[-1]["result"] is None
         line = summary_text(commands, active=running)
+        if self.live_blocks:                        # only the full screen can redraw it when clicked
+            line = Text("▾ " if g.open else "▸ ", style="dim") + line
         failed = [c for c in g.calls if c["result"] not in (None, STOPPED) and not bash_parts(c["result"])[1]]
         if not running:
             line.stylize("dim")
@@ -1017,6 +1021,10 @@ class Renderer:
         if any(c["result"] == STOPPED for c in g.calls):
             line.append(" · stopped", style="dim")
         t = gutter(self.c, Text(BRANCH, style="rule"), line, Text(PIPE + "  ", style="rule"))
+        if g.open and self.live_blocks:
+            t.append("\n")
+            t.append_text(self.group_detail(g))
+            return t
         for c in failed[:FAILED_SHOWN]:
             t.append("\n")
             t.append_text(self.failure(c))
@@ -1027,6 +1035,11 @@ class Renderer:
             t.append("\n")
             t.append_text(gutter(self.c, lead, Text(more, style="dim"), lead))
         return t
+
+    def toggle_group(self, g: Commands) -> None:
+        g.open = not g.open
+        if g.block is not None:
+            g.block.changed()
 
     def failure(self, c: dict[str, Any]) -> Text:
         """A failed command under its run's summary: the command, how it ended, and the end of its output, which is
@@ -1355,8 +1368,8 @@ class Interactive:
             first = (str(tool[1].get("command", "")).strip().splitlines() or [""])[0]
             out += [("class:rule", "\n" + PIPE + "  "), ("class:shell", "$ "),
                     ("", tui.fit(first, max(width - 8 - len(clock), 12))), ("class:dim", clock)]
-            # the tail of what it has written so far (ctrl+o shows all of it, above)
-            for line in [] if r.expanded and self.logc is not None else r.live_tail(TAIL_LINES):
+            # inline, the tail of what it has written so far; on the full screen a click or ctrl+o shows it above
+            for line in [] if self.logc is not None else r.live_tail(TAIL_LINES):
                 out += [("class:rule", "\n" + PIPE + "    "),
                         ("class:dim", tui.fit(plain_line(line), max(width - 8, 12)))]
         return out + self.queue_lines(width)
@@ -1618,12 +1631,12 @@ class Interactive:
                            f"min -c resumes it here (or --resume {self.dir.name})"])
 
     def follow_output(self) -> None:
-        """With ctrl+o open, the running command's whole output grows in the log as it comes."""
+        """With ctrl+o or the run clicked open, the running command's whole output grows in the log as it comes."""
         while True:
             time.sleep(0.5)
             r = self.renderer
             g = r.group
-            if r.expanded and g is not None and g.block is not None and g.printed and r.tool_file \
+            if (r.expanded or (g is not None and g.open)) and g is not None and g.block is not None and g.printed and r.tool_file \
                     and g.calls and g.calls[-1]["result"] is None:
                 g.block.changed()
 

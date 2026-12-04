@@ -167,6 +167,7 @@ class ScreenLog:
         self.on_change = on_change
         self.on_width: Callable[[int], None] = lambda w: None
         self.on_copy: Callable[[str], None] = lambda text: None
+        self.on_click: Callable[[int], None] = lambda line: None   # a press and release without a drag
         self.lock = threading.RLock()
         self.sel: tuple[Pos, Pos] | None = None   # (where the drag started, where it is)
         self._parsed: dict[str, Fragments] = {}
@@ -360,7 +361,9 @@ class ScreenLog:
             self.on_copy(text)
         else:
             with self.lock:
-                self.sel = None
+                at, self.sel = self.sel, None
+            if at is not None:
+                self.on_click(at[0][0])
         self.on_change()
 
     def selected(self) -> str:
@@ -428,6 +431,7 @@ class LogConsole:
         console.print = print_
         log.on_width = self.reflow
         log.marks = self.marks
+        log.on_click = self.click
 
     def clear(self) -> None:
         with self.lock:
@@ -448,6 +452,14 @@ class LogConsole:
             line = self.starts[n]
             del self.blocks[n:], self.starts[n:]
             self.log.splice(line, "")
+
+    def click(self, line: int) -> None:
+        """A click on the first line of a print that can be opened (a run of commands) opens or folds it."""
+        with self.lock:
+            hits = [o for i, (objects, _) in enumerate(self.blocks) if self.starts[i] == line
+                    for o in objects if getattr(o, "toggle", None)]
+        if hits:
+            hits[-1].toggle()
 
     def marks(self) -> list[int]:
         """The log lines your messages start on."""
