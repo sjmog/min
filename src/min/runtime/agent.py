@@ -68,6 +68,7 @@ except ImportError:                    # run as a script (container mode): its o
 # Re-exported: the stream helpers live with the providers.
 StreamFailure, StreamInterrupted = _providers.StreamFailure, _providers.StreamInterrupted
 iter_sse, read_stream = _providers.iter_sse, _providers.read_stream
+image_mime = _providers.image_mime
 
 VERSION = "0.2.6"
 H = Path(os.environ.get("MIN_SESSION", "/min"))
@@ -350,23 +351,6 @@ def src_hash(src: Path) -> str:
     return h.hexdigest()
 
 
-def image_mime(data: bytes) -> str:
-    """Supported image MIME sniffed from the leading bytes, or "" when the payload is not one.
-
-    The extension is not evidence: a .png that is an HTML error page, a truncated download or a placeholder will be
-    rejected by the API for the whole request, and because the part stays in the transcript every later turn (and every
-    crash resume) fails the same way. Sniffing keeps a bad file a tool error the model can see and work around."""
-    if data[:8] == b"\x89PNG\r\n\x1a\n":
-        return "image/png"
-    if data[:3] == b"\xff\xd8\xff":
-        return "image/jpeg"
-    if data[:6] in (b"GIF87a", b"GIF89a"):
-        return "image/gif"
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "image/webp"
-    return ""
-
-
 def image_part(data: bytes) -> dict[str, Any] | None:
     """An input_image part for *data*, or None when it is not a png/jpeg/gif/webp image."""
     mime = image_mime(data)
@@ -573,6 +557,11 @@ class ModelError(Exception):
     def rejects_transcript_edit(self) -> bool:
         if self.status == 400:
             return True
+        if self.status == 422:
+            # Only content-schema diagnostics identify the edited history, not tool definitions or model settings.
+            message = error_detail(self.body)
+            return bool(re.search(r"\b(?:messages|input)(?:\[\d+\]|\.\d+)\.content\b", message, re.I)
+                        and re.search(r"\b(?:missing field|invalid type|unknown variant|unknown field)\b", message, re.I))
         # A gateway can accept the HTTP request and reject its tool history inside the stream.
         if self.status != 200 or self.code not in ("validation_error", "invalid_request_error"):
             return False
@@ -1724,7 +1713,7 @@ class Agent:
                 last_good = self.state_dir / "transcript.last_good.json"
                 if self.edited_pending and exc.rejects_transcript_edit() and last_good.is_file():
                     self.items = json.loads(last_good.read_text(encoding="utf-8"))["items"]
-                    reason = "HTTP 400" if exc.status == 400 else "stream validation"
+                    reason = f"HTTP {exc.status}" if exc.status in (400, 422) else "stream validation"
                     self.append_note(f"[harness] the API rejected your edited transcript ({reason}); "
                                      f"the last accepted transcript was restored. Error: {exc.body[:1500]}")
                     self.journal("transcript_revert", error=exc.body[:1500])
@@ -1734,16 +1723,16 @@ class Agent:
                     continue
                 if exc.status == 400 and UNPAIRED.search(exc.body) and self.repair_tool_pairs():
                     continue
-                if (((exc.status == 400 and re.search(r"image|vision|multimodal", exc.body, re.I))
+                if (((exc.status in (400, 422) and re.search(r"image|vision|multimodal", exc.body, re.I))
                      or (exc.status == 200 and image_input_error(exc.body)))
                         and self.provider.strip_images(self.items)):
                     # A rejected image part poisons every later request, including crash resumes: drop the attachments
                     # and keep going rather than losing the run.
                     # strip_images already leaves the existing rejection marker in place of each image.
-                    if exc.status == 400:
-                        self.append_note("[harness] the API rejected an attached image (HTTP 400), so every "
-                                         "image attached so far was removed from your transcript. Inspect such "
-                                         "files with bash before viewing them. Error: " + exc.body[:1000])
+                    if exc.status in (400, 422):
+                        self.append_note(f"[harness] the API rejected an attached image (HTTP {exc.status}), "
+                                         "so every image attached so far was removed from your transcript. "
+                                         "Inspect such files with bash before viewing them. Error: " + exc.body[:1000])
                     self.journal("image_strip", error=exc.body[:1000])
                     self.save_transcript()
                     self.save_meta()
