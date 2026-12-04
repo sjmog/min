@@ -6,6 +6,8 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ## Unreleased
 
+## [0.2.5] - 2026-12-03
+
 ### Changed
 
 - Everything called freehand is now called min: the package (`import min`), the data folder `~/.min` (was
