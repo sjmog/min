@@ -5,8 +5,8 @@ from copy import deepcopy
 from typing import Any
 import uuid
 
-from freehand import session
-from freehand.runtime import providers
+from min import session
+from min.runtime import providers
 
 
 def require(condition: Any, message: str) -> None:

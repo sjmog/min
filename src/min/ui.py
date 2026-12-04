@@ -38,10 +38,10 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
-from freehand import __version__, cli, export, hooks, inputs, meter, session, style, tui, updates, usercommands
-from freehand.runtime import auth, providers
-from freehand.runtime.agent import Agent, Cancelled, SessionBusy, image_mime, image_part, plan_signs
-from freehand.snapshots import SnapshotError, Snapshots
+from min import __version__, cli, export, hooks, inputs, meter, session, style, tui, updates, usercommands
+from min.runtime import auth, providers
+from min.runtime.agent import Agent, Cancelled, SessionBusy, image_mime, image_part, plan_signs
+from min.snapshots import SnapshotError, Snapshots
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # the commands as /help groups them; the `/` menu lists them in this order
@@ -200,7 +200,7 @@ def status_text(agent: Agent) -> str:
 
 def receipt(agent: Agent, elapsed: float, spent_before: float) -> str:
     """The line that closes a turn: how long it took, what it cost and how full the context is now."""
-    parts = [f"Worked for {tui.duration(elapsed)}"]
+    parts = [tui.duration(elapsed)]
     m = agent.meta
     if m.get("cost_known", True) and m.get("input_tokens"):
         parts.append(("≈" if m.get("auth") == "chatgpt" else "") + f"${m['cost_usd'] - spent_before:.2f}")
@@ -1232,7 +1232,7 @@ class Interactive:
         # or into the running one when sent now
         self.queued: list[tuple[str, str, list[tuple[str, bytes]]]] = []
         self.queue_lock = threading.RLock()
-        self.sent_now: list[tuple[str, str, list[tuple[str, bytes]]]] = []    # in the agent's inbox, not yet read
+        self.jump = False                                  # Enter asked the running turn to stop for the queue
         self.images: dict[int, tuple[str, bytes]] = {}
         self.image_paths: dict[int, str] = {}          # an image pasted as a file: its path, for the history
         self.pastes: dict[int, str] = {}
@@ -1270,9 +1270,6 @@ class Interactive:
         self._said, self._said_at = "", -1                # the reply being streamed, and the items before it
 
     def observe(self, kind: str, data: dict[str, Any]) -> None:
-        if kind == "delivered":
-            with self.queue_lock:
-                self.sent_now = [q for q in self.sent_now if q[1] != data.get("text")]
         if kind == "model_call":
             self._said, self._said_at = "", len(self.agent.items)
         elif kind == "stream" and data.get("event") == "response.output_text.delta":
@@ -1334,13 +1331,16 @@ class Interactive:
         has taken, how much has streamed and the key that stops it. Under it the command that is running, with its own
         clock, and the messages queued."""
         r, p, now, width = self.renderer, self.renderer.p, time.time(), self.c.width
+        if not self.busy:
+            lines = self.queue_lines(width)               # the queue stays in sight between turns
+            return [(lines[0][0], lines[0][1][1:])] + lines[1:] if lines else []
         pulse = 0.5 + 0.5 * math.sin(now * 2 * math.pi / meter.BREATH)
         out: tui.Fragments = [(f"fg:{meter.tint(p['dim'], p['accent'], 0.35 + 0.65 * pulse)}", " " + DOT + " ")]
         parts = [tui.duration(now - self.turn_t0)]
         tokens = round(r.stream_chars / 4)
         if tokens:
             parts.append(f"↓ {kfmt(tokens).lower()} tokens")
-        if not self.stopping:
+        if not self.stopping and not self.queued:          # with a queue, Esc takes its last message out
             parts.append("esc to interrupt")
         doing = "Stopping" if self.stopping else r.doing()
         while len(parts) > 1 and tui.get_cwidth(doing) + len("  " + " · ".join(parts)) + 5 > width:
@@ -1359,13 +1359,17 @@ class Interactive:
             for line in [] if r.expanded and self.logc is not None else r.live_tail(TAIL_LINES):
                 out += [("class:rule", "\n" + PIPE + "    "),
                         ("class:dim", tui.fit(plain_line(line), max(width - 8, 12)))]
+        return out + self.queue_lines(width)
+
+    def queue_lines(self, width: int) -> tui.Fragments:
+        out: tui.Fragments = []
         for n, (text, _, _) in enumerate(self.queued):
             first = text.splitlines()[0] if text else ""
             note = " · queued"
-            if n == 0 and tui.get_cwidth(first) + len(note) + 50 <= width:   # only where it fits
+            if n == 0 and tui.get_cwidth(first) + len(note) + 40 <= width:   # only where it fits
                 note += " · enter on an empty input sends it now"
-            elif n == len(self.queued) - 1 and tui.get_cwidth(first) + len(note) + 26 <= width:
-                note += " · ↑ takes it back"
+            if n == len(self.queued) - 1 and tui.get_cwidth(first) + len(note) + 26 <= width:
+                note += " · esc removes it"
             out += [("class:rule", "\n" + PIPE + "  "), ("class:accent", "↳ "),
                     ("class:dim", tui.fit(first, max(width - 8 - len(note), 12)) + note)]
         return out
@@ -1476,13 +1480,13 @@ class Interactive:
             self.c.file.flush()
         if self.resumed and self.agent.items:
             self.replay()
-        if os.environ.get("FREEHAND_UPDATED_TO"):
-            to = os.environ.pop("FREEHAND_UPDATED_TO")
+        if os.environ.get("MIN_UPDATED_TO"):
+            to = os.environ.pop("MIN_UPDATED_TO")
             self.renderer.notice("Reloaded min's source" if to == updates.SOURCE_CHANGED
                                  else f"Updated min to {to[:7]}")
 
     def replay(self, resumed: bool = True, every: bool = False) -> None:
-        """The conversation so far, drawn as it looked live: each turn closed by its receipt ("Worked for …", as
+        """The conversation so far, drawn as it looked live: each turn closed by its receipt (as
         long as it took from your message to its last step), or by how it ended. The last REPLAY_STEPS steps, unless
         *every* (ctrl+o draws them all)."""
         entries = [e for e in export.timeline(self.dir) if e["kind"] not in ("step", "shared", "refusal")]
@@ -1498,8 +1502,8 @@ class Interactive:
 
         def close() -> None:
             if r.in_turn:
-                took = f"Worked for {tui.duration(last - started)}" if started and last and last >= started else "Done"
-                r.close_turn(Text.assemble(("✓ ", "ok"), (took, "dim")))
+                took = tui.duration(last - started) if started and last and last >= started else "Done"
+                r.close_turn(Text(took, "dim"))
 
         for e in entries:
             if e["kind"] == "user" and not e.get("queued"):
@@ -1526,7 +1530,7 @@ class Interactive:
                         self.set_session_config("context_window", window)
             except Exception:  # noqa: BLE001  (offline or signed out: the built-in table stays in use)
                 pass
-        threading.Thread(target=work, name="freehand-models", daemon=True).start()
+        threading.Thread(target=work, name="min-models", daemon=True).start()
 
     def run(self) -> int:
         from prompt_toolkit.patch_stdout import patch_stdout
@@ -1537,13 +1541,13 @@ class Interactive:
         self.refresh_models_later()
         warm_models(self.agent.cfg)                  # /model and Alt-P then open at once
         self.prompt = self.make_prompt()
-        threading.Thread(target=self.follow_output, name="freehand-follow", daemon=True).start()
+        threading.Thread(target=self.follow_output, name="min-follow", daemon=True).start()
         running = updates.installed_from()
         if running and session.load_settings().get("auto_update", True) is not False:
-            threading.Thread(target=self.update_when_idle, args=(running[2],), name="freehand-update", daemon=True).start()
+            threading.Thread(target=self.update_when_idle, args=(running[2],), name="min-update", daemon=True).start()
         source = updates.checkout()
-        if source is not None and os.environ.get("FREEHAND_RELOAD", "1") != "0":
-            threading.Thread(target=self.reload_when_saved, args=(source,), name="freehand-reload", daemon=True).start()
+        if source is not None and os.environ.get("MIN_RELOAD", "1") != "0":
+            threading.Thread(target=self.reload_when_saved, args=(source,), name="min-reload", daemon=True).start()
         try:
             return self.loop(patch_stdout)
         finally:
@@ -1593,7 +1597,7 @@ class Interactive:
         self._wait_snapshot()                          # its messages.json is written when it ends
         sys.stdout.write(("\x1b[?1049l" if self.log is not None else "") + "\x1b[?7h\x1b[?25h")
         sys.stdout.flush()
-        os.environ["FREEHAND_UPDATED_TO"] = self.updated
+        os.environ["MIN_UPDATED_TO"] = self.updated
         model, effort = self.agent.cfg.get("model"), self.agent.cfg.get("reasoning_effort")
         try:
             os.chdir(self.cwd)                         # where /resume took this session, the folder it works in
@@ -1602,7 +1606,7 @@ class Interactive:
                                    *(["--model", str(model)] if model else []),
                                    *(["--effort", str(effort)] if effort else [])])
         except OSError:
-            os.environ.pop("FREEHAND_UPDATED_TO")
+            os.environ.pop("MIN_UPDATED_TO")
             print(f"min could not restart after updating; min --resume {self.dir.name} goes on")
 
     def goodbye(self) -> str:
@@ -1807,13 +1811,14 @@ class Interactive:
                 message: str | None = text
                 attached = images or []
                 while message:
-                    if not self.send(message, attached):
-                        break
+                    ok = self.send(message, attached)
                     with self.queue_lock:
-                        self.agent.take_pending()             # sent now, but after the model's last step:
-                        self.queued[:0], self.sent_now = self.sent_now, []    # it goes next
-                        if not self.queued:
+                        jumped, self.jump = self.jump, False
+                        if not (ok or jumped) or not self.queued:
                             break
+                        if jumped:                            # Enter stopped the turn for the first queued message
+                            self.agent.reset_cancel()
+                            self.stopping = False
                         typed, message, attached = self.queued.pop(0)
                         self.refresh()
                     self.renderer.user(typed.strip(), [label for label, _ in attached])
@@ -1823,25 +1828,18 @@ class Interactive:
                     self.stopping = False
                     self.renderer.close_line()
                     self.busy = False
+                    late, self.jump = self.jump, False    # Enter came as the turn was ending
                 self.refresh()
+                if late:
+                    self.send_now()
 
-        self.worker = threading.Thread(target=work, name="freehand-turn", daemon=True)
+        self.worker = threading.Thread(target=work, name="min-turn", daemon=True)
         self.worker.start()
 
     def return_pending(self) -> None:
-        """A failed or stopped turn sends nothing more: what was queued goes back in the input."""
+        """A failed or stopped turn sends nothing more. The queue stays where it is, in sight, for Enter to send."""
         with self.queue_lock:
             self.agent.take_pending()
-            restored = [typed for typed, _, _ in self.sent_now + self.queued]
-            self.sent_now, self.queued = [], []
-            if restored:
-                self.renderer.info(Text("Not sent: " + " / ".join(t.splitlines()[0][:60] for t in restored)
-                                        + " · back in the input", style="dim"))
-                if self.prompt is not None and self.prompt.app.is_running:
-                    self.prompt.give_back("\n\n".join(restored))
-                else:
-                    # A picker has closed read(); its next read resets the buffer from prefill.
-                    self.prefill = "\n\n".join([*restored, *([self.prefill] if self.prefill else [])])
 
     def search_history(self) -> None:
         """Ctrl-R: what was sent, newest first, filtered by typing; the pick goes in the input, else what was there."""
@@ -1861,24 +1859,26 @@ class Interactive:
     def has_model(self) -> bool:
         return bool(self.agent.cfg.get("model"))
 
-    def take_back(self) -> str | None:
-        """↑ while the model works: the last queued message back into the input."""
+    def drop_last(self) -> None:
+        """Esc with messages queued: the latest one leaves the queue (↑ in the input's history still has it)."""
         with self.queue_lock:
-            if not self.queued:
-                return None
-            self.refresh()
-            return self.queued.pop()[0]
+            if self.queued:
+                self.queued.pop()
+        self.refresh()
 
     def send_now(self) -> None:
-        """Enter on an empty input while the model works: the first queued message goes into the running turn, and
-        the model reads it, images too, before its next step."""
+        """Enter on an empty input with messages queued: the first one is sent at once. A running turn stops for it,
+        as Esc would stop it, and it becomes the next turn."""
         with self.queue_lock:
             if not self.queued:
                 return
-            entry = self.queued.pop(0)
-            self.sent_now.append(entry)
-            self.agent.queue_message(entry[1], [p for p in (image_part(d) for _, d in entry[2]) if p])
-            self.refresh()
+            if self.busy:
+                self.jump = True
+                self.interrupt()
+                return
+            typed, message, attached = self.queued.pop(0)
+        self.renderer.user(typed.strip(), [label for label, _ in attached])
+        self.start_turn(message, attached)
 
     def notify(self, elapsed: float, status: str) -> None:
         """After a turn longer than 30 s: the terminal bell, or a macOS notification with "notify": "system"."""
@@ -1972,10 +1972,10 @@ class Interactive:
         elif status not in ("replied", "done"):
             self.renderer.close_turn(Text(f"{status}: {summary}", style="err"))
         else:
-            self.renderer.close_turn(Text.assemble(("✓ ", "ok"), (receipt(self.agent, elapsed, spent), "dim")))
+            self.renderer.close_turn(Text(receipt(self.agent, elapsed, spent), "dim"))
             if not getattr(self, "titling", False) and session.auto_titles():
                 self.titling = True                       # one try per session opened: a failed one is not repeated
-                threading.Thread(target=session.auto_title, args=(self.dir,), name="freehand-title", daemon=True).start()
+                threading.Thread(target=session.auto_title, args=(self.dir,), name="min-title", daemon=True).start()
         self.notify(elapsed, status)
         window = self.agent.cfg.get("context_window")
         if window and self.agent.meta["last_context_tokens"] >= 0.85 * window and status != "context_full":
@@ -2218,7 +2218,7 @@ class Interactive:
         return found
 
     def status(self) -> None:
-        from freehand import mcp
+        from min import mcp
         m, cfg = self.agent.meta, self.agent.cfg
         grid = Table.grid(padding=(0, 3))
         grid.add_column(style="dim", no_wrap=True)
@@ -2624,7 +2624,7 @@ class Interactive:
     def mcp(self, arg: str = "") -> None:
         """The person's MCP servers; one of them, asked for its tools. Looking only: the model reaches a server from
         bash, and servers are added and removed with `min mcp`."""
-        from freehand import mcp
+        from min import mcp
         known = mcp.servers(session.load_settings())
         if not known:
             self.say("No MCP servers. Add one from a shell: `min mcp add NAME -- COMMAND [ARGS...]` or "
@@ -2915,7 +2915,7 @@ def warm_models(cfg: dict[str, Any]) -> None:
         finally:
             with _models_lock:
                 _models_warming.discard(key)
-    threading.Thread(target=fetch, name="freehand-models", daemon=True).start()
+    threading.Thread(target=fetch, name="min-models", daemon=True).start()
 
 
 def _fetch_models(cfg: dict[str, Any]) -> list[str]:
@@ -2946,7 +2946,7 @@ def discard(d: Path) -> None:
     """Remove a session that was never used, with its call trace."""
     import shutil
 
-    from freehand.runtime import calltrace
+    from min.runtime import calltrace
     shutil.rmtree(d, ignore_errors=True)
     shutil.rmtree(calltrace.trace_dir(d), ignore_errors=True)
 

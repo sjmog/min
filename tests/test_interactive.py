@@ -16,8 +16,8 @@ from rich.console import Console
 
 from fakes import FakeResponses, call, developer_texts, load_runtime, make_session, say, transcript
 from repl_driver import Driver, wait_until
-from freehand import cli, session, ui
-from freehand.runtime import agent as runtime, progress
+from min import cli, session, ui
+from min.runtime import agent as runtime, progress
 
 
 # ---- turns ------------------------------------------------------------------------------------------------------------ #
@@ -305,6 +305,28 @@ def test_repl_sends_a_message_with_context_runs_a_command_and_quits(tmp_path):
     assert "Hello from the model." in drv.out and "Session saved" in drv.out
 
 
+def test_up_and_down_move_through_a_multiline_input_then_the_history_and_keep_the_draft(tmp_path):
+    srv = FakeResponses([[say("Noted.")]])
+    try:
+        session.save_setting("api_base", srv.url)
+        drv = Driver(session.create(tmp_path, interactive=True), tmp_path)
+        buffer = drv.app.prompt.buffer
+        drv.turn("sent before")
+        drv.send("one\x0atwo")                                        # Ctrl-J: a new line
+        wait_until(lambda: buffer.text == "one\ntwo", what="the draft")
+        drv.send("\x1b[A")
+        wait_until(lambda: buffer.document.cursor_position_row == 0, what="the top line")
+        assert buffer.text == "one\ntwo"
+        drv.send("\x1b[A")
+        wait_until(lambda: buffer.text == "sent before", what="the previous message")
+        drv.send("\x1b[B")
+        wait_until(lambda: buffer.text == "one\ntwo", what="the draft back")
+        buffer.reset()
+        drv.quit()
+    finally:
+        srv.close()
+
+
 def test_typing_while_the_model_works_queues_a_message_for_when_it_is_done(tmp_path):
     srv = FakeResponses([[call("bash", 1, command="sleep 1.5; echo slept")], [say("Checked a.")], [say("Checked b.")]])
     try:
@@ -324,8 +346,8 @@ def test_typing_while_the_model_works_queues_a_message_for_when_it_is_done(tmp_p
     assert drv.out.index("Checked a.") < drv.out.index("also check b") < drv.out.index("Checked b.")
 
 
-def test_enter_on_an_empty_input_sends_the_first_queued_message_into_the_running_turn(tmp_path):
-    srv = FakeResponses([[call("bash", 1, command="sleep 1.5; echo slept")], [say("Checked both.")]])
+def test_enter_on_an_empty_input_stops_the_model_for_the_first_queued_message(tmp_path):
+    srv = FakeResponses([[call("bash", 1, command="sleep 30")], [say("Checked b.")]])
     try:
         session.save_setting("api_base", srv.url)
         drv = Driver(session.create(tmp_path, interactive=True), tmp_path)
@@ -333,20 +355,49 @@ def test_enter_on_an_empty_input_sends_the_first_queued_message_into_the_running
         wait_until(lambda: drv.app.busy and srv.requests, what="the first model call")
         drv.send("also check b\r")
         wait_until(lambda: drv.app.queued, what="the queued message")
+        t0 = time.time()
         drv.send("\r")
-        wait_until(lambda: not drv.app.queued, what="the message sent now")
+        wait_until(lambda: len(srv.requests) == 2, what="the queued message sent")
+        assert time.time() - t0 < 10                                    # the 30 s command did not run out
+        drv.wait_idle()
+        drv.send("\x1b[A")                                             # ↑: what the queue sent is in the history
+        wait_until(lambda: drv.app.prompt.buffer.text == "also check b", what="the sent message recalled")
+        drv.send("\x1b[B")                                             # ↓: back to the empty draft
+        wait_until(lambda: drv.app.prompt.buffer.text == "", what="the draft")
+        drv.quit()
+    finally:
+        srv.close()
+    texts = [c.get("text", "") for i in srv.requests[1]["input"] if i.get("role") == "user" for c in i["content"]]
+    assert texts[-1] == "also check b" and not drv.app.queued
+    assert drv.out.index("also check b") < drv.out.index("Checked b.")
+
+
+def test_esc_takes_the_latest_queued_message_out_and_a_stopped_turn_keeps_the_queue(tmp_path):
+    srv = FakeResponses([[call("bash", 1, command="sleep 30")], [say("Did c.")]])
+    try:
+        session.save_setting("api_base", srv.url)
+        drv = Driver(session.create(tmp_path, interactive=True), tmp_path)
+        drv.send("check a\r")
+        wait_until(lambda: drv.app.busy and srv.requests, what="the first model call")
+        drv.send("then b\r")
+        drv.send("then c\r")
+        wait_until(lambda: [q[0] for q in drv.app.queued] == ["then b", "then c"], what="two queued messages")
+        drv.send("\x1b")
+        wait_until(lambda: [q[0] for q in drv.app.queued] == ["then b"], what="the latest one taken out")
+        assert drv.app.busy                                             # Esc took from the queue, not the model
+        drv.send("\x1b")
+        wait_until(lambda: not drv.app.queued, what="the queue emptied")
+        drv.send("\x1b")                                               # an empty queue: Esc stops the model
+        wait_until(lambda: not drv.app.busy, what="the turn stopped")
+        assert len(srv.requests) == 1
+        drv.app.queued.append(("then c", "then c", []))                 # a queue left between turns
+        drv.send("\r")
+        wait_until(lambda: len(srv.requests) == 2, what="Enter sends the queue when idle")
         drv.wait_idle()
         drv.quit()
     finally:
         srv.close()
-    assert len(srv.requests) == 2
-    second = srv.requests[1]["input"]
-    texts = [c.get("text", "") for i in second if i.get("role") == "user" for c in i["content"]]
-    assert texts[-1] == "also check b"
-    out_at = max(n for n, i in enumerate(second) if i.get("type") == "function_call_output")
-    user_at = max(n for n, i in enumerate(second) if i.get("role") == "user")
-    assert user_at > out_at and "Checked both." in drv.out
-    assert drv.out.index("also check b") < drv.out.index("Checked both.")      # shown when the model received it
+    assert "Did c." in drv.out
 
 
 def test_a_queued_message_with_an_image_takes_the_image_along(tmp_path):

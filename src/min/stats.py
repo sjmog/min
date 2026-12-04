@@ -13,8 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
-from freehand import session
-from freehand.runtime.agent import PRICING, base_model, cached_pricing
+from min import session
+from min.runtime.agent import PRICING, base_model, cached_pricing
 
 
 @dataclass
@@ -66,7 +66,7 @@ def _lines(path: Path) -> Iterable[dict[str, Any]]:
         return
 
 
-def freehand(since: float, by: dict[str, Totals]) -> None:
+def min(since: float, by: dict[str, Totals]) -> None:
     for s in session.all_sessions():
         if s["updated"] < since:
             continue
@@ -125,7 +125,7 @@ def claude_code(since: float, by: dict[str, Totals], root: Path | None = None) -
 def collect(days: float) -> dict[str, Totals]:
     since = time.time() - days * 86400
     by: dict[str, Totals] = {}
-    freehand(since, by)
+    min(since, by)
     codex(since, by)
     claude_code(since, by)
     return by

@@ -6,6 +6,18 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ## Unreleased
 
+## [0.2.5] - 2026-12-03
+
+### Changed
+
+- Everything called freehand is now called min: the package (`import min`), the data folder `~/.min` (was
+  `~/.freehand`; move it with `mv ~/.freehand ~/.min`), the environment variables `MIN_*` (were `FREEHAND_*`) and
+  the session folder `/min` in containers.
+- The line that closes a turn drops "✓ Worked for" and shows just the time, cost and context.
+- The message queue stays in sight until it is sent, also after a stopped or failed turn, instead of going back in
+  the input. Enter on an empty input stops the model and sends the first queued message at once; Esc takes the
+  latest one out. ↑ no longer takes a queued message back: it moves through the input's lines and your history.
+
 ## [0.2.4] - 2026-12-03
 
 ### Changed

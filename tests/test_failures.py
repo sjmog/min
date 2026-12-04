@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler
 import pytest
 
 from fakes import load_runtime, make_session, meta, say, send_json, send_sse, stream_events
-from freehand import cli, session
+from min import cli, session
 from test_runtime import serve
 
 
@@ -122,7 +122,7 @@ def test_a_reply_cut_off_and_retried_is_on_the_screen_once(tmp_path):
     # The first stream breaks after part of the reply; the second brings the whole reply. The full screen takes
     # the first part back, so the person reads the reply once.
     from rich.console import Console
-    from freehand import tui, ui
+    from min import tui, ui
     hits = []
 
     class Handler(BaseHTTPRequestHandler):

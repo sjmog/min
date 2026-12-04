@@ -47,7 +47,7 @@ def stamp(source: Path) -> float:
 def imports() -> bool:
     """Whether the source as saved now starts: a file half written must not end the session."""
     try:
-        return subprocess.run([sys.executable, "-c", "import freehand.cli, freehand.ui"], timeout=60,
+        return subprocess.run([sys.executable, "-c", "import min.cli, min.ui"], timeout=60,
                               capture_output=True, stdin=subprocess.DEVNULL).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -67,8 +67,8 @@ def newest_release(repository: str) -> str | None:
 def installer() -> list[str] | None:
     """The command that installs a release (`git+<repository>@<release>`, added to it) over this installation, with
     what installed it; None for a source checkout."""
-    import freehand
-    if "site-packages" not in Path(freehand.__file__).resolve().parts:
+    import min as min_package     # the name alone would hide the built-in min()
+    if "site-packages" not in Path(min_package.__file__).resolve().parts:
         return None
     if (Path(sys.prefix) / "uv-receipt.toml").exists():
         return ["uv", "tool", "install", "--python", f"{sys.version_info[0]}.{sys.version_info[1]}"]

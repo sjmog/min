@@ -4,10 +4,10 @@
 #   curl -LsSf https://raw.githubusercontent.com/sjmog/min/main/install.sh | sh
 #
 # min is built from its newest release (a tag vX.Y.Z) on GitHub, and keeps itself up to date with its releases.
-# FREEHAND_INSTALL_REPO installs the newest release of another repository instead, such as a local clone.
+# MIN_INSTALL_REPO installs the newest release of another repository instead, such as a local clone.
 set -eu
 
-repo="${FREEHAND_INSTALL_REPO:-https://github.com/sjmog/min}"
+repo="${MIN_INSTALL_REPO:-https://github.com/sjmog/min}"
 command -v git >/dev/null 2>&1 || { echo "error: min is installed from its repository with git; install git" >&2; exit 1; }
 release="$(git ls-remote --tags --refs --sort=-v:refname "$repo" 'v*' | sed 's#.*refs/tags/##' \
     | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)" || true

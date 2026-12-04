@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """min runtime: one ReAct loop; the model decides everything else, including what stays in its context.
 
-A run lives in a session directory, $FREEHAND_SESSION (default /freehand). Only transcript edits are adopted at run
+A run lives in a session directory, $MIN_SESSION (default /min). Only transcript edits are adopted at run
 time:
 
   prompt.md         system prompt; loaded once at startup
@@ -50,7 +50,7 @@ try:
 except ImportError:
     fcntl = None  # type: ignore[assignment]
 
-try:                                   # imported as freehand.runtime.agent
+try:                                   # imported as min.runtime.agent
     from . import auth as _auth
     from . import providers as _providers
     from . import compaction as _compaction
@@ -69,8 +69,8 @@ except ImportError:                    # run as a script (container mode): its o
 StreamFailure, StreamInterrupted = _providers.StreamFailure, _providers.StreamInterrupted
 iter_sse, read_stream = _providers.iter_sse, _providers.read_stream
 
-VERSION = "0.2.4"
-H = Path(os.environ.get("FREEHAND_SESSION", "/freehand"))
+VERSION = "0.2.5"
+H = Path(os.environ.get("MIN_SESSION", "/min"))
 RUNTIME_DIR = Path(__file__).resolve().parent
 RETRY_DELAY_S = 0.2
 CONNECTION_RETRY_DELAY_S = 5.0
@@ -1489,7 +1489,7 @@ class Agent:
         Path(cwd).mkdir(parents=True, exist_ok=True)
         outfile = self.out_path(k)
         env = _shellenv.filter_env(dict(os.environ), self.cfg.get("shell_environment_policy"))
-        env["FREEHAND_SESSION"] = str(self.h)
+        env["MIN_SESSION"] = str(self.h)
         if self.pre_bash_hook:
             blocked = self.pre_bash_hook(cmd)
             if blocked:

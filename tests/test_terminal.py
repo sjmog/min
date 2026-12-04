@@ -23,8 +23,8 @@ from rich.text import Text
 
 from fakes import FakeResponses, call, say
 from repl_driver import Driver, wait_until
-from freehand import meter, session, style, tui, ui, updates
-from freehand.runtime import auth, providers
+from min import meter, session, style, tui, ui, updates
+from min.runtime import auth, providers
 
 DARK, LIGHT = style.PALETTES["dark"], style.PALETTES["light"]
 GROUND = {"dark": "#0B0B0C", "light": "#F5F5F2"}                  # the logo kit's ink and paper
@@ -242,16 +242,22 @@ def test_code_blocks_use_the_palette_on_a_dark_and_on_a_light_terminal():
         assert "48;2" not in out                                                      # on the terminal's own ground
 
 
+PIPE_LINE = ui.PIPE + "  "
+
+
 def test_the_activity_line_names_the_running_command_and_times_it(tmp_path, monkeypatch):
     app = ui.Interactive(session.create(tmp_path, interactive=True), tmp_path, pt_output=DummyOutput(),
                          console=Console(file=io.StringIO(), width=60))
     app.turn_t0 = time.time() - 75
     app.renderer.tool, app.renderer.phase_t0 = ("bash", {"command": "pytest -q tests\necho done"}), time.time() - 8
     app.queued = [("also look at the docs", "also look at the docs", [])]
+    app.busy = False
+    assert plain(app.activity()) == PIPE_LINE + "↳ also look at the docs · queued · esc removes it"   # between turns
+    app.busy = True
     lines = plain(app.activity()).split("\n")
-    assert lines[0] == " ● Running…  1m 15s · esc to interrupt"
+    assert lines[0] == " ● Running…  1m 15s"                               # Esc takes from the queue first
     assert lines[1] == " │  $ pytest -q tests · 8s"                                   # which command, for how long
-    assert lines[2] == " │  ↳ also look at the docs · queued · ↑ takes it back"
+    assert lines[2] == PIPE_LINE + "↳ also look at the docs · queued · esc removes it"
     app.renderer.tool = ("bash", {"command": "python3 " + "x" * 200})
     assert all(get_cwidth(line) <= 60 for line in plain(app.activity()).split("\n"))
     app.renderer.tool, app.renderer.title, app.queued = None, "Clarifying the task", []
@@ -646,7 +652,7 @@ def test_a_newer_min_goes_on_with_the_session_once_nothing_is_typed(tmp_path, mo
     cfg = drv.app.agent.cfg                            # what it ran with, kept though the session's own file differs
     assert went_on[0][1:] == ["--resume", d.name, "--model", cfg["model"], "--effort", cfg["reasoning_effort"]]
     assert drv.rc == 0
-    assert os.environ.pop("FREEHAND_UPDATED_TO") == "4f1c2e9a7b"
+    assert os.environ.pop("MIN_UPDATED_TO") == "4f1c2e9a7b"
     assert "Session saved" not in drv.out
 
 def test_copy_puts_the_models_last_reply_on_the_clipboard(tmp_path, monkeypatch):
@@ -716,8 +722,8 @@ def test_a_checkout_reloads_once_its_source_is_saved_and_it_still_imports(tmp_pa
 def test_a_turn_ends_with_how_long_it_took_what_it_cost_and_how_full_the_context_is():
     agent = SimpleNamespace(meta={"cost_usd": 0.53, "input_tokens": 9000, "last_context_tokens": 74_000},
                             cfg={"context_window": 200_000})
-    assert ui.receipt(agent, 12, 0.49) == "Worked for 12s · $0.04 · 37% context"
+    assert ui.receipt(agent, 12, 0.49) == "12s · $0.04 · 37% context"
     agent.meta["auth"] = "chatgpt"                                     # a subscription: what it would cost at the API
-    assert ui.receipt(agent, 12, 0.49) == "Worked for 12s · ≈$0.04 · 37% context"
+    assert ui.receipt(agent, 12, 0.49) == "12s · ≈$0.04 · 37% context"
     agent.meta.update(cost_known=False, last_context_tokens=0)          # nothing known is left out
-    assert ui.receipt(agent, 12, 0.49) == "Worked for 12s"
+    assert ui.receipt(agent, 12, 0.49) == "12s"

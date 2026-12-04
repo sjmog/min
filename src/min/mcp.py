@@ -4,7 +4,7 @@ min gives the model one tool, bash, and that does not change here. A session who
 servers is told their names and these two commands in its first message; the model lists a server's tools when it
 wants them and calls one like any other command. No tool schema is in the context until the model asks for it.
 
-Servers are named under "mcp_servers" in ~/.freehand/config.json:
+Servers are named under "mcp_servers" in ~/.min/config.json:
 
     {"mcp_servers": {"files": {"command": "npx", "args": ["-y", "some-mcp-server"], "env": {"TOKEN": "${MY_TOKEN}"}},
                      "docs":  {"url": "https://example.com/mcp", "headers": {"Authorization": "Bearer ${DOCS_TOKEN}"}}}}
@@ -36,8 +36,8 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
-from freehand import __version__
-from freehand.runtime import auth
+from min import __version__
+from min.runtime import auth
 
 PROTOCOL = "2025-06-18"
 TIMEOUT_S = 120.0
@@ -363,7 +363,7 @@ class PersistentClient:
                 return
             except (OSError, McpError, ValueError):
                 self.sock.unlink(missing_ok=True)
-        subprocess.Popen([sys.executable, "-m", "freehand", "mcp", "_daemon", self.name],
+        subprocess.Popen([sys.executable, "-m", "min", "mcp", "_daemon", self.name],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True)
         deadline = time.time() + min(15.0, self.timeout)

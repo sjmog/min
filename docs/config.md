@@ -1,6 +1,6 @@
 # Configuration
 
-min keeps everything under `~/.freehand/` (or `$FREEHAND_HOME`).
+min keeps everything under `~/.min/` (or `$MIN_HOME`).
 
 | Path | Contents |
 |---|---|
@@ -76,7 +76,7 @@ meaningful updates at findings, changes of direction or blockers, without narrat
 instructions, messages and reminders use a few more tokens. Headless runs (`min -p`) and runs of the bare runtime
 leave it off unless their config sets it.
 
-The setting is `"progress_updates"` in `~/.freehand/config.json` for new sessions, or in a session's `config.json`
+The setting is `"progress_updates"` in `~/.min/config.json` for new sessions, or in a session's `config.json`
 before resuming it; `false` turns it off. Sessions created before it became the default keep it off until it is
 turned on.
 
@@ -98,7 +98,7 @@ When disabled, neither the extra prompt nor new reminders are added; earlier con
 ### Optional context compaction
 
 Context remains model-managed by default: min does not summarize or remove history automatically.
-To opt into rolling automatic summaries, add this object to `~/.freehand/config.json` for new sessions:
+To opt into rolling automatic summaries, add this object to `~/.min/config.json` for new sessions:
 
 ```json
 {
@@ -204,7 +204,7 @@ See [Trust and permissions](usage.md#trust-and-permissions).
 
 Each session directory has a `config.json` with the settings it runs with, copied from the above when it is
 created. Its keys, with one line each, are under `_doc` in `DEFAULT_CONFIG`
-([`runtime/agent.py`](../src/freehand/runtime/agent.py)): among them `max_turns`, `max_cost_usd`,
+([`runtime/agent.py`](../src/min/runtime/agent.py)): among them `max_turns`, `max_cost_usd`,
 `pricing_per_token`, `context_window`, `tool_output_max_chars` and `writable_roots`. Edit it between runs to change
 one session only.
 
@@ -212,10 +212,10 @@ one session only.
 
 | Variable | Meaning |
 |---|---|
-| `FREEHAND_HOME` | where all of the above lives, instead of `~/.freehand` |
+| `MIN_HOME` | where all of the above lives, instead of `~/.min` |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | API keys; any other name can be set with `api_key_env` |
 | `VISUAL`, `EDITOR` | the editor `/context` and Ctrl-G open |
-| `FREEHAND_INSTALL_REPO` | for `install.sh`: the repository whose newest release to install, instead of github.com/sjmog/min (such as `file:///path/to/a/clone`) |
+| `MIN_INSTALL_REPO` | for `install.sh`: the repository whose newest release to install, instead of github.com/sjmog/min (such as `file:///path/to/a/clone`) |
 
 An entry of `mcp_servers` is `{"command": "...", "args": [...], "env": {...}}` for a server started as a process,
 or `{"url": "...", "headers": {...}}` for one over HTTP. `${NAME}` in `env` and `headers` values is read from the

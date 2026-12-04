@@ -1,6 +1,6 @@
 """Harbor adapter: the whole min runtime runs inside the task container.
 
-    harbor run -p tasks/<task> -a freehand.integrations.harbor:MinAgent -m gpt-6-astra \
+    harbor run -p tasks/<task> -a min.integrations.harbor:MinAgent -m gpt-6-astra \
         --ak reasoning_effort=high --ak api_base=http://<proxy>/v1
 
 api_base includes the API version (".../v1"); a tagged proxy path keeps its tag, e.g. http://<host>:<port>/t/<job>/v1.
@@ -28,9 +28,9 @@ except ImportError as exc:      # not a dependency of min: only benchmark runs n
     raise ImportError("the Harbor adapter needs the harbor package, which min does not install: "
                       "`pip install harbor` (Python 3.12 or later) in the environment that runs `harbor run`") from exc
 
-import freehand
+import min as min_package     # the name alone would hide the built-in min()
 
-log = logging.getLogger("freehand.harbor")
+log = logging.getLogger("min.harbor")
 PKG = Path(__file__).resolve().parents[1]
 RUNTIME = PKG / "runtime"
 PROMPT = PKG / "prompt.md"
@@ -60,7 +60,7 @@ class MinAgent(BaseAgent):
         super().__init__(logs_dir, model_name, logger, mcp_servers, skills_dir, *args, extra_env=extra_env,
                          load_trajectory=load_trajectory, environment_logs_dir=environment_logs_dir)
         self.overrides: dict[str, Any] = dict(kwargs)
-        self.root = str(self.overrides.pop("session_root", "/freehand"))
+        self.root = str(self.overrides.pop("session_root", "/min"))
         self._user = "root"
         self._context: AgentContext | None = None
         self._t0 = 0.0
@@ -70,12 +70,12 @@ class MinAgent(BaseAgent):
         return "min"
 
     def version(self) -> str | None:
-        return freehand.__version__
+        return min_package.__version__
 
     # ------------------------------------------------------------------ #
     def _config(self) -> dict[str, Any]:
         import importlib.util
-        spec = importlib.util.spec_from_file_location("freehand_runtime_defaults", RUNTIME / "agent.py")
+        spec = importlib.util.spec_from_file_location("min_runtime_defaults", RUNTIME / "agent.py")
         mod = importlib.util.module_from_spec(spec)
         assert spec.loader is not None
         spec.loader.exec_module(mod)
@@ -110,7 +110,7 @@ class MinAgent(BaseAgent):
 
     # The agent user is whatever the task image declares (USER in its Dockerfile); it is not always root,
     # and a non-root user cannot create a directory at / . Probe candidates and keep the first writable one.
-    _ROOT_CANDIDATES = ("$HOME/.freehand/session", "/tmp/.freehand/session", "/var/tmp/.freehand/session")
+    _ROOT_CANDIDATES = ("$HOME/.min/session", "/tmp/.min/session", "/var/tmp/.min/session")
 
     async def _pick_root(self, environment: BaseEnvironment) -> None:
         cands = [self.root, *(c for c in self._ROOT_CANDIDATES if c != self.root)]
@@ -142,7 +142,7 @@ class MinAgent(BaseAgent):
                 raise RuntimeError("min setup failed (python3 missing and could not be installed): "
                                    f"{(b.stdout or '')[-800:]} {(b.stderr or '')[-800:]}")
             log.info("min: installed %s (bootstrap exit %s)", (r.stdout or "").strip(), b.return_code)
-        log.info("min %s: container %s", freehand.__version__, (r.stdout or "").strip())
+        log.info("min %s: container %s", min_package.__version__, (r.stdout or "").strip())
 
     async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
         self._context = context
@@ -193,7 +193,7 @@ class MinAgent(BaseAgent):
 
         poller = asyncio.create_task(self._poll_meta(environment))
         try:
-            r = await environment.exec(f"bash {self.root}/src/run.sh", cwd=self.root, env={"FREEHAND_SESSION": self.root})
+            r = await environment.exec(f"bash {self.root}/src/run.sh", cwd=self.root, env={"MIN_SESSION": self.root})
             log.info("min: run.sh exited %s", r.return_code)
         finally:
             poller.cancel()
@@ -228,5 +228,5 @@ class MinAgent(BaseAgent):
         ctx.n_cache_tokens = int(meta.get("cached_tokens") or 0)
         ctx.n_output_tokens = int(meta.get("output_tokens") or 0)
         ctx.cost_usd = float(meta.get("cost_usd") or 0.0)
-        ctx.metadata = {"harness": "min", "version": freehand.__version__, **{k: v for k, v in meta.items() if k not in ("t0",)},
+        ctx.metadata = {"harness": "min", "version": min_package.__version__, **{k: v for k, v in meta.items() if k not in ("t0",)},
                         "run_elapsed_s": round(time.time() - self._t0, 1), "logs": str(self.logs_dir / "harness")}

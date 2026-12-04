@@ -23,7 +23,7 @@ min has one design rule: **minimal for the model, complete for the human.**
   welcome.
 - Changes that decide something for the model are out of scope: plan mode, todo tools, built-in sub-agents, automatic
   compaction, per-command approval prompts, fixed poll intervals.
-- Changes to what the model sees (the system prompt in `src/freehand/prompt.md`, the tool descriptions, the status
+- Changes to what the model sees (the system prompt in `src/min/prompt.md`, the tool descriptions, the status
   line, harness notes) change benchmark behaviour. Such a pull request needs benchmark evidence that it helps.
 
 ## Trying a change
@@ -35,7 +35,7 @@ uv tool install --force --editable .
 ```
 
 Run from a checkout, min reloads itself into the same session when a file of its source is saved (once the
-model is done and the input is empty; `FREEHAND_RELOAD=0` turns this off). It does not update itself from
+model is done and the input is empty; `MIN_RELOAD=0` turns this off). It does not update itself from
 releases; the install command in the README goes back to releases.
 
 ## Pull requests
@@ -50,7 +50,7 @@ Both checks must pass. In addition:
 
 - Add or update a test for any change in behaviour. Tests run offline against the scripted fake model APIs in
   `tests/`.
-- `src/freehand/runtime/` uses only the standard library and must import on Python 3.9.
+- `src/min/runtime/` uses only the standard library and must import on Python 3.9.
 - Add a line under "Unreleased" in [CHANGELOG.md](CHANGELOG.md).
 - Keep a pull request to one change.
 
@@ -61,12 +61,12 @@ repository.
 ## Layout
 
 ```
-src/freehand/runtime/    stdlib-only agent loop (agent.py, providers.py, auth.py, run.sh); also runs in task containers
-src/freehand/cli.py      command line; ui.py the interactive session; tui.py the input area and pickers;
+src/min/runtime/    stdlib-only agent loop (agent.py, providers.py, auth.py, run.sh); also runs in task containers
+src/min/cli.py      command line; ui.py the interactive session; tui.py the input area and pickers;
                          session.py sessions and first-message context; export.py the HTML export
-src/freehand/mcp.py      MCP client behind `min mcp`
-src/freehand/prompt.md   system prompt ({transcript_path} and {image_part} are filled in at startup)
-src/freehand/integrations/harbor.py   Harbor adapter for benchmark runs
+src/min/mcp.py      MCP client behind `min mcp`
+src/min/prompt.md   system prompt ({transcript_path} and {image_part} are filled in at startup)
+src/min/integrations/harbor.py   Harbor adapter for benchmark runs
 tests/                   offline tests against scripted fake model APIs
 ```
 

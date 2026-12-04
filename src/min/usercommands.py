@@ -3,8 +3,8 @@ with min (/init, /review). Typed as `/name more words`, they send their text to 
 in at `$ARGUMENTS` (or after it). They decide nothing for the model: they are what the person would type, kept.
 
 Where they are looked for, a later one replacing an earlier one of the same name:
-  ~/.freehand/commands/NAME.md                     the person's own
-  <repository>/.freehand/commands/NAME.md          the project's, in a folder the person trusts (as its skills)
+  ~/.min/commands/NAME.md                     the person's own
+  <repository>/.min/commands/NAME.md          the project's, in a folder the person trusts (as its skills)
 A file may open with `---` lines holding `description: ...`, shown in the `/` menu."""
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-from freehand import session
-from freehand.runtime import auth
+from min import session
+from min.runtime import auth
 
 NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 BUILTIN = {
@@ -34,7 +34,7 @@ def command_dirs(cwd: Path, project: bool = True) -> list[Path]:
     if project:
         cwd = cwd.resolve()
         for base in dict.fromkeys([session.git_root(cwd) or cwd, cwd]):
-            dirs.append(base / ".freehand" / "commands")
+            dirs.append(base / ".min" / "commands")
     return dirs
 
 

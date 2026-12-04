@@ -37,7 +37,7 @@ import uuid
 from email.utils import parsedate_to_datetime
 from typing import Any, Callable, Iterator
 
-try:                                   # imported as freehand.runtime.providers
+try:                                   # imported as min.runtime.providers
     from . import auth as _auth
     from .calltrace import mark_cache_points
 except ImportError:                    # run as a script (container mode)
