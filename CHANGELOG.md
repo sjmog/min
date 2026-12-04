@@ -6,6 +6,28 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ## Unreleased
 
+## [0.2.7] - 2026-12-04
+
+### Fixed
+
+- When a gateway rejects an edit for mismatched tool calls and results inside a successful HTTP response, the previous
+  transcript is restored without retrying.
+- `max_turns` limits each run or user message instead of the whole session, so a resumed headless session gets a
+  fresh budget. Turn numbers and usage totals stay cumulative (upstream #37).
+- Undo and rewind refuse to restore over a nested Git repository, whose files and history a checkpoint does not
+  hold, instead of deleting it; nothing is changed and the checkpoints are kept (upstream #89).
+- Requests to OpenAI-compatible gateways send a `min/<version>` User-Agent, so gateways that block Python's default
+  one (Cloudflare error 1010) accept them (upstream #85).
+- Windows image paths typed or pasted into a WSL terminal (`C:\...`, `\\wsl$\...`) are converted with `wslpath` and
+  attached as images (upstream #79).
+- Model discovery errors show a safe message by category (sign-in, 401, 403, timeout, network) instead of the
+  service's own text, which could contain credentials; `min models` gives up after 5 seconds instead of 60
+  (upstream #43).
+- Images given as file paths reach Anthropic as images, and an image rejected with HTTP 400 or 422 (also from a
+  Chat Completions gateway) is replaced by a note and the request retried once, instead of failing every turn
+  (upstream #74, #70).
+- Tests no longer inherit `MIN_SESSION`, so running them from inside a min session cannot touch that session.
+
 ## [0.2.6] - 2026-12-04
 
 ### Changed
