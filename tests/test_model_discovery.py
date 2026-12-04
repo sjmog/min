@@ -2,10 +2,7 @@
 from __future__ import annotations
 
 import argparse
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
-import threading
-import time
 import urllib.error
 
 import pytest
@@ -41,34 +38,20 @@ def test_mins_own_guidance_is_shown_as_is():
         "credentials", "run `min login anthropic`")
 
 
-@pytest.fixture
-def silent_service():
-    release = threading.Event()
+def test_cli_models_is_bounded_and_reports_a_timeout_safely(monkeypatch, capsys):
+    seen = []
 
-    class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):
-            release.wait(30)
+    def silent(url, token=None, timeout=60):
+        seen.append(timeout)
+        raise urllib.error.URLError(TimeoutError(SECRET))
 
-        def log_message(self, *a):
-            pass
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_port}/v1"
-    release.set()
-    server.shutdown()
-    server.server_close()
-
-
-def test_cli_models_times_out_quickly_with_a_safe_message(silent_service, monkeypatch, capsys):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.setattr(auth, "get_json", silent)
     monkeypatch.setattr(auth.Store, "has_login", lambda self: False)
     import min.session as session
-    monkeypatch.setattr(session, "load_settings", lambda: {"provider": "openai-chat", "api_base": silent_service,
+    monkeypatch.setattr(session, "load_settings", lambda: {"provider": "openai-chat", "api_base": "http://127.0.0.1:9/v1",
                                                            "api_key_env": "OPENAI_API_KEY"})
     monkeypatch.setattr(session, "gateway", lambda: None)
-    args = argparse.Namespace(provider=None, sync=False, catalog_url=None)
-    start = time.monotonic()
-    assert cli.cmd_models(args) == 1
-    assert time.monotonic() - start < 15
-    assert "timed out" in capsys.readouterr().err
+    assert cli.cmd_models(argparse.Namespace(provider=None, sync=False, catalog_url=None)) == 1
+    err = capsys.readouterr().err
+    assert seen == [5] and "timed out" in err and SECRET not in err
