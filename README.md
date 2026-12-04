@@ -9,17 +9,13 @@ frontier model.
 ## Install
 
 ```sh
-
 curl -LsSf https://raw.githubusercontent.com/sjmog/min/main/install.sh | sh
-
 ```
 
 Installs `uv` if missing, then `min` with its own Python 3.12. With `uv` already installed:
 
 ```sh
-
 uv tool install --python 3.12 git+https://github.com/sjmog/min
-
 ```
 
 min keeps itself up to date with its releases: a new one installs in the background and takes over your session
