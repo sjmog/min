@@ -634,7 +634,8 @@ def test_a_newer_min_goes_on_with_the_session_once_nothing_is_typed(tmp_path, mo
     installed = threading.Event()
     monkeypatch.setattr(updates, "installed_from", lambda: ("https://example.com/min", "v0.1.0", "0a1b2c3d4e"))
     monkeypatch.setattr(updates, "newer_than", lambda running: installed.wait() and "4f1c2e9a7b")
-    monkeypatch.setattr(tui, "IDLE_S", 1.0)
+    monkeypatch.setattr(tui, "IDLE_S", 0.4)
+    monkeypatch.setattr(ui, "WATCH_S", 0.05)
     went_on = []
     monkeypatch.setattr(os, "execv", lambda path, argv: went_on.append(argv))
     d = session.create(tmp_path, interactive=True)
@@ -642,10 +643,10 @@ def test_a_newer_min_goes_on_with_the_session_once_nothing_is_typed(tmp_path, mo
     drv.send("half a thought")
     wait_until(lambda: drv.app.prompt.buffer.text == "half a thought", what="the typing")
     installed.set()                                   # installed while something is typed: it waits
-    time.sleep(2.5)
+    time.sleep(0.8)
     assert not went_on and drv.app.prompt.app.is_running
     drv.send("\x15")                                   # Ctrl-U: the input is empty again
-    time.sleep(0.4)
+    time.sleep(0.15)
     assert not went_on                                 # a key was just pressed: it waits for IDLE_S without one
     wait_until(lambda: went_on, what="the newer min")
     drv.thread.join(20)
@@ -710,8 +711,9 @@ def test_a_checkout_reloads_once_its_source_is_saved_and_it_still_imports(tmp_pa
     prompt = SimpleNamespace(end_when_idle=lambda result, idle: ended.append((result, idle)))
     app = SimpleNamespace(updated=None, prompt=prompt)
     monkeypatch.setattr(updates, "imports", lambda: True)
+    monkeypatch.setattr(ui, "WATCH_S", 0.05)
     threading.Thread(target=ui.Interactive.reload_when_saved, args=(app, tmp_path), daemon=True).start()
-    time.sleep(1.5)
+    time.sleep(0.3)
     assert app.updated is None and not ended                            # nothing saved, nothing to do
     (tmp_path / "ui.py").write_text("x = 2\n")
     os.utime(tmp_path / "ui.py", (time.time() + 5, time.time() + 5))

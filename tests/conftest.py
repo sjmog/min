@@ -6,6 +6,20 @@ import pytest
 os.environ["MIN_RELOAD"] = "0"
 
 
+def _quick_shutdown_servers():
+    # Every fake API server runs serve_forever, whose shutdown() waits for the next 0.5 s poll; across hundreds of
+    # tests that waiting was most of the suite's time. A short poll lets a finished test move on at once.
+    import socketserver
+    serve = socketserver.BaseServer.serve_forever
+
+    def serve_forever(self, poll_interval=0.01):
+        serve(self, poll_interval)
+    socketserver.BaseServer.serve_forever = serve_forever
+
+
+_quick_shutdown_servers()
+
+
 def pytest_sessionstart(session):
     # A shell without job control starts a background job (`pytest &`) with SIGINT ignored, and every process the
     # tests start would inherit that: the tests that interrupt one would then wait for an exit that never comes.

@@ -328,7 +328,7 @@ def test_up_and_down_move_through_a_multiline_input_then_the_history_and_keep_th
 
 
 def test_typing_while_the_model_works_queues_a_message_for_when_it_is_done(tmp_path):
-    srv = FakeResponses([[call("bash", 1, command="sleep 1.5; echo slept")], [say("Checked a.")], [say("Checked b.")]])
+    srv = FakeResponses([[call("bash", 1, command="sleep 0.5; echo slept")], [say("Checked a.")], [say("Checked b.")]])
     try:
         session.save_setting("api_base", srv.url)
         drv = Driver(session.create(tmp_path, interactive=True), tmp_path)
@@ -403,7 +403,7 @@ def test_esc_takes_the_latest_queued_message_out_and_a_stopped_turn_keeps_the_qu
 def test_a_queued_message_with_an_image_takes_the_image_along(tmp_path):
     png = (tmp_path / "shot.png")
     png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\0" * 64)
-    srv = FakeResponses([[call("bash", 1, command="sleep 1.5; echo slept")], [say("Done.")], [say("Seen.")]])
+    srv = FakeResponses([[call("bash", 1, command="sleep 0.5; echo slept")], [say("Done.")], [say("Seen.")]])
     try:
         session.save_setting("api_base", srv.url)
         drv = Driver(session.create(tmp_path, interactive=True), tmp_path)
@@ -528,11 +528,11 @@ def test_esc_esc_rewinds_the_conversation_and_the_files_to_before_a_message(tmp_
             app = drv.app.prompt.app
             app.loop.call_soon_threadsafe(lambda: (app.key_processor.feed(KeyPress(Keys.Escape)),
                                                    app.key_processor.process_keys()))
-            time.sleep(0.3)
+            time.sleep(0.15)
         wait_until(lambda: not drv.app.prompt.app.is_running, what="the rewind list")
-        time.sleep(0.5)
+        time.sleep(0.2)
         drv.send("\r")                                  # the newest message is selected
-        time.sleep(0.5)
+        time.sleep(0.2)
         drv.send("\r")                                  # Restore code and conversation
         wait_until(lambda: drv.app.prompt.app.is_running and drv.app.prompt.buffer.text == "second message",
                    what="the message back in the input")

@@ -89,6 +89,7 @@ DOT, PIPE, BRANCH, CLOSE = "●", " │", " ├─ ", " ╰─ "
 ELBOW = INDENT = " │    "                              # tool output and diffs, under the thread
 FRAMES = tui.SPIN
 FAILED_LINES, FAILED_SHOWN = 8, 3                      # of a failed command's output; failed commands per run
+WATCH_S = 1.0                                          # how often the update and reload watchers look
 TAIL_LINES = 4                                         # of a running command's output, under the activity line
 WAIT_NOTE_S = 5.0                                      # seconds without a byte back before "Waiting for …"
 MCP_TIMEOUT_S = 30.0                                   # for a server to list its tools when /mcp asks
@@ -1587,14 +1588,14 @@ class Interactive:
         while True:
             if self.prompt is not None:
                 self.prompt.end_when_idle(tui.UPDATE)
-            time.sleep(1)
+            time.sleep(WATCH_S)
 
     def reload_when_saved(self, source: Path) -> None:
         """Run from a checkout: a change saved to min's source goes on in this session as soon as the model is done
         and nothing is typed, as an update does."""
         seen = updates.stamp(source)
         while not self.updated:
-            time.sleep(1)
+            time.sleep(WATCH_S)
             now = updates.stamp(source)
             if now != seen and updates.imports():
                 self.updated = updates.SOURCE_CHANGED
@@ -1602,7 +1603,7 @@ class Interactive:
         while True:
             if self.prompt is not None:
                 self.prompt.end_when_idle(tui.UPDATE, idle=0.0)
-            time.sleep(0.5)
+            time.sleep(WATCH_S / 2)
 
     def go_on_in_update(self) -> None:
         """The new min, on this session. Should it fail to start, the shell is left as it was before min started."""
