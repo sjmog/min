@@ -89,6 +89,7 @@ DOT, PIPE, BRANCH, CLOSE = "●", " │", " ├─ ", " ╰─ "
 ELBOW = INDENT = " │    "                              # tool output and diffs, under the thread
 FRAMES = tui.SPIN
 FAILED_LINES, FAILED_SHOWN = 8, 3                      # of a failed command's output; failed commands per run
+COMMAND_ROW_AFTER_S = 0.5                              # a running command is shown under the activity line
 WATCH_S = 1.0                                          # how often the update and reload watchers look
 TAIL_LINES = 4                                         # of a running command's output, under the activity line
 WAIT_NOTE_S = 5.0                                      # seconds without a byte back before "Waiting for …"
@@ -1364,7 +1365,8 @@ class Interactive:
         out += shimmer(doing if doing.endswith("…") else doing + "…", now, p, r.theme)
         out.append(("class:dim", tail))
         tool, started = r.tool, r.phase_t0
-        if tool and tool[0] == "bash":
+        # a quick command would flash its row up and away again; only one still running after a moment gets it
+        if tool and tool[0] == "bash" and now - started >= COMMAND_ROW_AFTER_S:
             clock = " · " + tui.duration(now - started)
             first = (str(tool[1].get("command", "")).strip().splitlines() or [""])[0]
             out += [("class:rule", "\n" + PIPE + "  "), ("class:shell", "$ "),

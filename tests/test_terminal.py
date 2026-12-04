@@ -258,6 +258,9 @@ def test_the_activity_line_names_the_running_command_and_times_it(tmp_path, monk
     assert lines[0] == " ● Running…  1m 15s"                               # Esc takes from the queue first
     assert lines[1] == " │  $ pytest -q tests · 8s"                                   # which command, for how long
     assert lines[2] == PIPE_LINE + "↳ also look at the docs · queued · esc removes it"
+    app.renderer.phase_t0 = time.time() - 0.1                             # a quick command does not flash a row
+    assert "$ pytest" not in plain(app.activity())
+    app.renderer.phase_t0 = time.time() - 8
     app.renderer.tool = ("bash", {"command": "python3 " + "x" * 200})
     assert all(get_cwidth(line) <= 60 for line in plain(app.activity()).split("\n"))
     app.renderer.tool, app.renderer.title, app.queued = None, "Clarifying the task", []

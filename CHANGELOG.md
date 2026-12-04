@@ -6,6 +6,7 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ## Unreleased
 
+- A command that finishes within half a second no longer flashes its row under the activity line.
 - A run of shell commands shows a ▸ chevron; clicking it opens the commands and their output, clicking again
   folds it. A running command no longer streams its output under the activity line on the full screen.
 
