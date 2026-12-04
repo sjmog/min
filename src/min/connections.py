@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from copy import deepcopy
 from typing import Any
+import urllib.error
 import uuid
 
 from min import session
-from min.runtime import providers
+from min.runtime import auth, providers
 
 
 def require(condition: Any, message: str) -> None:
@@ -80,3 +81,35 @@ def switch_provider(settings: dict, name: str, extra: dict) -> tuple[dict, list[
         activate(data, cid)
     return data, dropped
 
+
+class DiscoveryGuidance(LookupError):
+    """min's own model-discovery advice, rather than an untrusted service error."""
+
+
+def discovery_error(exc: Exception) -> tuple[str, str]:
+    if isinstance(exc, DiscoveryGuidance):
+        return "credentials", str(exc)
+    # Only known categories and numeric status codes leave the server: third-party text can contain credentials.
+    status = exc.code if isinstance(exc, urllib.error.HTTPError) else getattr(exc, "status_code", None)
+    if type(status) is int:
+        if status == 401:
+            return "unauthorized", "Authentication failed (HTTP 401). Check the API key or sign in again."
+        if status == 403:
+            return "forbidden", "Access denied (HTTP 403). Check this credential's permissions."
+        if status in (404, 405):
+            return "unsupported", (f"Model list endpoint not found or unsupported (HTTP {status}). "
+                                   "Check the address; a model ID can still be entered manually.")
+        if status in (408, 504):
+            return "timeout", "Connection check timed out. Try again later."
+        return "http", f"The service could not list models (HTTP {status}). Try again later."
+    reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+    if isinstance(reason, TimeoutError) or type(reason).__name__ == "APITimeoutError":
+        return "timeout", "Connection check timed out. Try again later."
+    if isinstance(exc, (auth.NeedLogin, LookupError)):
+        return "credentials", "Credentials are unavailable. Check the key variable or sign in again."
+    if isinstance(exc, auth.AuthError):
+        return "signin", "Could not refresh the sign-in. Check the network or sign in again."
+    if isinstance(exc, (urllib.error.URLError, ConnectionError, OSError)) or type(exc).__name__ == "APIConnectionError":
+        return "network", "Could not reach the service. Check the address, network and TLS certificates."
+    return "unknown", ("Could not load models. This service may not support model discovery; "
+                       "a model ID can still be entered manually.")

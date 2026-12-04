@@ -296,14 +296,15 @@ def models_cache() -> dict[str, Any]:
         return {}
 
 
-def refresh_models(token: str, api_base: str, provider: str = providers.RESPONSES) -> list[dict[str, Any]]:
+def refresh_models(token: str, api_base: str, provider: str = providers.RESPONSES,
+                   timeout: float = 60) -> list[dict[str, Any]]:
     """Fetch the model list with its metadata (context windows) and cache it in $MIN_HOME/models.json."""
     if provider == providers.ANTHROPIC:
-        client = providers.anthropic_client(token, api_base, max_retries=1)
+        client = providers.anthropic_client(token, api_base, max_retries=1, timeout=timeout)
         models = [{"slug": m.id, "display_name": m.display_name, "context_window": m.max_input_tokens,
                    "visibility": "list"} for m in client.models.list()]
     else:
-        data = auth.get_json(f"{api_base.rstrip('/')}/models", token)
+        data = auth.get_json(f"{api_base.rstrip('/')}/models", token, timeout=timeout)
         models = data.get("models") or [
             {"slug": m.get("id"), "display_name": m.get("name") or m.get("display_name"),
              "context_window": (m.get("context_window") or m.get("context_length") or m.get("max_model_len")
