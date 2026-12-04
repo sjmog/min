@@ -440,6 +440,7 @@ class Commands:
         self.done = False
         self.block: Deferred | None = None
         self.printed = False
+        self.active = False                        # drawn as under way ("Running …"), not yet as done
         self.open = False                          # clicked open: every command with its output, as ctrl+o shows
 
 
@@ -581,8 +582,8 @@ class Renderer:
         """What the model is doing right now, for the activity line: the reasoning step under way by its title,
         else writing, running a command, or thinking. A call tried again counts down to its next attempt and says
         why; a call nothing has come back for yet says it waits for the server (no model thinks without a byte)."""
-        if self.tool and self.tool[0] == "bash":
-            return "Running"
+        if self.tool and self.tool[0] == "bash" and time.time() - self.phase_t0 >= COMMAND_ROW_AFTER_S:
+            return "Running"                      # a quick command keeps the line as it was, not a flash of this
         if self.retrying:
             left = math.ceil(self.retry_until - time.time())
             return f"Retrying in {left}s · {self.retrying}" if left > 0 else f"Retrying now · {self.retrying}"
@@ -959,7 +960,8 @@ class Renderer:
                 if self.live_blocks:
                     self.c.print(g.block, no_wrap=True, crop=False)
                     g.printed = True
-            g.calls.append({"command": str(args.get("command", "")), "args": args, "result": None})
+            g.calls.append({"command": str(args.get("command", "")), "args": args, "result": None,
+                            "t0": time.time()})
             g.block.changed()
             return
         if self.live:
@@ -1012,11 +1014,13 @@ class Renderer:
             return self.group_detail(g)
         commands = [c["command"] for c in g.calls]
         running = bool(g.calls) and g.calls[-1]["result"] is None
-        line = summary_text(commands, active=running)
+        # "Listing…" for a command done a moment later flashes before "Listed": a quick one goes straight to it
+        g.active = running and time.time() - g.calls[-1].get("t0", 0.0) >= COMMAND_ROW_AFTER_S
+        line = summary_text(commands, active=g.active)
         if self.live_blocks:                        # only the full screen can redraw it when clicked
             line = Text("▾ " if g.open else "▸ ", style="dim") + line
         failed = [c for c in g.calls if c["result"] not in (None, STOPPED) and not bash_parts(c["result"])[1]]
-        if not running:
+        if not g.active:
             line.stylize("dim")
         if failed:
             line.append(f" · {len(failed)} failed", style="err")
@@ -1634,13 +1638,16 @@ class Interactive:
                            f"min -c resumes it here (or --resume {self.dir.name})"])
 
     def follow_output(self) -> None:
-        """With ctrl+o or the run clicked open, the running command's whole output grows in the log as it comes."""
+        """A command still running after a moment is drawn as under way; with ctrl+o or the run clicked open, the
+        running command's whole output grows in the log as it comes."""
         while True:
             time.sleep(0.5)
             r = self.renderer
             g = r.group
-            if (r.expanded or (g is not None and g.open)) and g is not None and g.block is not None and g.printed and r.tool_file \
-                    and g.calls and g.calls[-1]["result"] is None:
+            if g is None or g.block is None or not g.printed or not g.calls or g.calls[-1]["result"] is not None:
+                continue
+            slow = not g.active and time.time() - g.calls[-1].get("t0", 0.0) >= COMMAND_ROW_AFTER_S
+            if slow or ((r.expanded or g.open) and r.tool_file):
                 g.block.changed()
 
     def loop(self, patch_stdout: Any) -> int:

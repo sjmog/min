@@ -756,3 +756,19 @@ def test_a_click_on_a_run_of_commands_opens_it_and_another_folds_it():
     log.press(line, 5)
     log.release()
     assert "▸" in plain() and "secret-output-line" not in plain()
+
+
+def test_a_quick_command_flashes_neither_running_nor_an_under_way_summary(monkeypatch):
+    from rich.console import Console
+    log = tui.ScreenLog()
+    console = Console(file=log, force_terminal=True, width=80, highlight=False)
+    r = ui.Renderer(console, live=True, draw_spinner=False)
+    r.logc, r.live_blocks = tui.LogConsole(console, log), True
+    r.phase = "thinking"
+    r.tool_start("bash", {"command": "ls"})
+    shown = lambda: "\n".join(log.plain(n) for n in range(log._count()))   # noqa: E731
+    assert r.doing() == "Thinking" and "Listed 1 directory" in shown()        # just started: as it was, and done
+    later = time.time() + 1
+    monkeypatch.setattr(ui.time, "time", lambda: later)
+    r.group.block.changed()
+    assert r.doing() == "Running" and "Listing 1 directory…" in shown()       # still running: under way
