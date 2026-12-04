@@ -8,6 +8,8 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ### Fixed
 
+- When a gateway rejects an edit for mismatched tool calls and results inside a successful HTTP response, the previous
+  transcript is restored without retrying.
 - `max_turns` limits each run or user message instead of the whole session, so a resumed headless session gets a
   fresh budget. Turn numbers and usage totals stay cumulative (upstream #37).
 - Undo and rewind refuse to restore over a nested Git repository, whose files and history a checkpoint does not
