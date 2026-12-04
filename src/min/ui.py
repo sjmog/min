@@ -1030,6 +1030,7 @@ class Renderer:
         if g.open and self.live_blocks:
             t.append("\n")
             t.append_text(self.group_detail(g))
+        if self.live_blocks:                        # a failure is counted on the line; a click shows which and why
             return t
         for c in failed[:FAILED_SHOWN]:
             t.append("\n")
@@ -1370,13 +1371,13 @@ class Interactive:
         out.append(("class:dim", tail))
         tool, started = r.tool, r.phase_t0
         # a quick command would flash its row up and away again; only one still running after a moment gets it
-        if tool and tool[0] == "bash" and now - started >= COMMAND_ROW_AFTER_S:
+        # on the full screen no command is in sight until its run is clicked open; inline it is the only view
+        if tool and tool[0] == "bash" and self.logc is None and now - started >= COMMAND_ROW_AFTER_S:
             clock = " · " + tui.duration(now - started)
             first = (str(tool[1].get("command", "")).strip().splitlines() or [""])[0]
             out += [("class:rule", "\n" + PIPE + "  "), ("class:shell", "$ "),
                     ("", tui.fit(first, max(width - 8 - len(clock), 12))), ("class:dim", clock)]
-            # inline, the tail of what it has written so far; on the full screen a click or ctrl+o shows it above
-            for line in [] if self.logc is not None else r.live_tail(TAIL_LINES):
+            for line in r.live_tail(TAIL_LINES):
                 out += [("class:rule", "\n" + PIPE + "    "),
                         ("class:dim", tui.fit(plain_line(line), max(width - 8, 12)))]
         return out + self.queue_lines(width)

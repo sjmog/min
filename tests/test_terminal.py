@@ -772,3 +772,24 @@ def test_a_quick_command_flashes_neither_running_nor_an_under_way_summary(monkey
     monkeypatch.setattr(ui.time, "time", lambda: later)
     r.group.block.changed()
     assert r.doing() == "Running" and "Listing 1 directory…" in shown()       # still running: under way
+
+
+def test_the_full_screen_shows_no_command_until_its_run_is_clicked_open(tmp_path):
+    from rich.console import Console
+    app = ui.Interactive(session.create(tmp_path, interactive=True), tmp_path, pt_output=DummyOutput(),
+                         console=Console(file=io.StringIO(), width=60))
+    app.logc, app.busy, app.turn_t0 = object(), True, time.time() - 9
+    app.renderer.tool, app.renderer.phase_t0 = ("bash", {"command": "pytest -q"}), time.time() - 8
+    assert "pytest" not in plain(app.activity())
+    log = tui.ScreenLog()
+    console = Console(file=log, force_terminal=True, width=80, highlight=False)
+    r = ui.Renderer(console, live=True, draw_spinner=False)
+    r.logc, r.live_blocks = tui.LogConsole(console, log), True
+    args = {"command": "make broken"}
+    r.tool_start("bash", args)
+    r.tool_end("bash", args, "boom\n[exit 2, 0.1s]")
+    r.end_group()
+    shown = lambda: "\n".join(log.plain(n) for n in range(log._count()))   # noqa: E731
+    assert "1 failed" in shown() and "make broken" not in shown() and "boom" not in shown()
+    next(o for objs, _ in r.logc.blocks for o in objs if getattr(o, "toggle", None)).toggle()   # a click
+    assert "make broken" in shown() and "boom" in shown()
