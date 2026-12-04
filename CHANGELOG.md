@@ -6,6 +6,11 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ## Unreleased
 
+### Fixed
+
+- A headless run started on a session another process is already running exits without writing to it. Its crash
+  handler used to save its own empty transcript and meta over the live session's.
+
 ## [0.2.7] - 2026-12-04
 
 ### Fixed
