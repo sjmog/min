@@ -8,8 +8,14 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ## [0.2.7] - 2026-12-04
 
+### Changed
+
+- The input has a rule below it again, as well as above it.
+
 ### Fixed
 
+- A headless run started on a session another process is already running exits without writing to it. Its crash
+  handler used to save its own empty transcript and meta over the live session's.
 - When a gateway rejects an edit for mismatched tool calls and results inside a successful HTTP response, the previous
   transcript is restored without retrying.
 - `max_turns` limits each run or user message instead of the whole session, so a resumed headless session gets a

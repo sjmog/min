@@ -713,6 +713,7 @@ class Agent:
         self.saved_len: int = 0             # number of items in the transcript.json we last wrote
         self.saved_bytes: int = 0           # its size
         self.edited_pending: bool = False   # an edited transcript has not yet been accepted by the API
+        self.owns_session: bool = False     # this process loaded the session under its lock, so may write it back
         self.context_est: int | None = None # the estimated context after an edit, until a request reports usage
         self.notes: list[str] = []          # harness notes queued for the next turn
         self.meta: dict[str, Any] = {
@@ -1607,6 +1608,7 @@ class Agent:
     def run(self) -> int:
         """Headless: work on task.md until the model replies without a tool call or a stop condition is reached."""
         with self._session_lock():
+            self.owns_session = True
             resumed = self.start()
             if not resumed:
                 tf = self.h / "task.md"
@@ -1842,8 +1844,16 @@ def main() -> int:
         return agent.run()
     except SystemExit:
         raise
+    except SessionBusy as exc:
+        # Another process holds this session: write nothing to it. Saving here once replaced a live session's
+        # transcript and meta with this process's empty ones.
+        print(f"min: {exc}", file=sys.stderr)
+        return 1
     except BaseException:  # noqa: BLE001
         tb = traceback.format_exc()
+        if not agent.owns_session:          # crashed before loading the session: its files are not ours to write
+            print("min: crash before the session was loaded:\n" + tb, file=sys.stderr)
+            return 1
         agent.log("crash:\n" + tb)
         agent.meta["status"] = "error"
         agent.meta["crashes"] += 1
