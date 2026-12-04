@@ -1,6 +1,6 @@
 """Colours for the terminal, shared by the scrollback (rich) and the input area (prompt_toolkit).
 
-Two palettes: dark (the default) and light. `"theme": "light"` in ~/.freehand/config.json (or /theme) picks one;
+Two palettes: dark (the default) and light. `"theme": "light"` in ~/.min/config.json (or /theme) picks one;
 without a setting the terminal is asked for its background colour (OSC 11), and COLORFGBG is the fallback.
 
 What a person acts on, the context bar and the working dot are violet; the shell's `$` and `!` are pink;

@@ -14,8 +14,8 @@ import time
 from pathlib import Path
 from typing import Any, Iterator
 
-from freehand import __version__, session
-from freehand.runtime.agent import image_mime
+from min import __version__, session
+from min.runtime.agent import image_mime
 
 MAX_OUTPUT_LINES = 400
 
@@ -330,14 +330,14 @@ def export_html(d: Path) -> str:
             cut = '<p class="note">… the rest of this reply was not kept in the log</p>' if e.get("partial") else ""
             out.append(f'<div class="entry done reply">{_md(e["summary"])}{cut}</div>')
         elif k == "edit" and e.get("viewed"):
-            from freehand.ui import viewed_note
+            from min.ui import viewed_note
             out.append('<div class="entry">' + _tool("", "View", viewed_note(e["viewed"]), "", "") + "</div>")
         elif k == "edit":
             who = "You edited the context" if e["you"] else "The model edited its context"
-            from freehand.ui import edit_note
+            from min.ui import edit_note
             out.append(f'<div class="note">✂ {who}: {html.escape(edit_note(e))}</div>')
         elif k in ("compaction", "compaction_failed"):
-            from freehand.ui import compaction_note
+            from min.ui import compaction_note
             out.append(f'<div class="note">{html.escape(compaction_note(e))}</div>')
         elif k == "interrupt":
             out.append('<div class="note">Interrupted</div>')

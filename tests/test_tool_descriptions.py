@@ -5,8 +5,8 @@ import pytest
 
 from fake_providers import FakeAnthropic, FakeChat, text, tool_use
 from fakes import FakeResponses, call, load_runtime, make_session, say
-from freehand.runtime import providers
-from freehand.runtime.agent import tool_specs
+from min.runtime import providers
+from min.runtime.agent import tool_specs
 
 
 def agent(tmp_path, srv, provider=providers.RESPONSES, **cfg):

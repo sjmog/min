@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-# The command is min too; the import package keeps the name freehand.
+# The command is min too; the import package keeps the name min.
 name = "min"
 dynamic = ["version"]
 description = "An agent harness that leaves the decisions to the model, including what stays in its context."
@@ -22,7 +22,7 @@ classifiers = [
     "Topic :: Software Development",
 ]
 requires-python = ">=3.10"
-# The runtime (src/freehand/runtime) stays stdlib-only and Python 3.9-compatible so it can run inside task
+# The runtime (src/min/runtime) stays stdlib-only and Python 3.9-compatible so it can run inside task
 # containers; anthropic is imported only when the Anthropic provider is used.
 dependencies = ["prompt_toolkit>=3.0.43", "rich>=13.7", "anthropic>=1.13"]
 
@@ -31,7 +31,7 @@ Homepage = "https://sjmog.github.io/min/"
 Issues = "https://github.com/sjmog/min/issues"
 
 [project.scripts]
-min = "freehand.cli:main"
+min = "min.cli:main"
 
 [project.optional-dependencies]
 dev = [
@@ -41,13 +41,13 @@ dev = [
 ]
 
 [tool.setuptools.dynamic]
-version = { attr = "freehand.__version__" }
+version = { attr = "min.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-freehand = ["prompt.md", "runtime/*.sh"]
+min = ["prompt.md", "runtime/*.sh"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "tests"]

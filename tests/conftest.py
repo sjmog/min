@@ -3,7 +3,7 @@ import os
 import pytest
 
 # the tests run from the checkout: min must not reload itself because a file of it was saved meanwhile
-os.environ["FREEHAND_RELOAD"] = "0"
+os.environ["MIN_RELOAD"] = "0"
 
 
 def pytest_sessionstart(session):
@@ -16,14 +16,14 @@ def pytest_sessionstart(session):
 
 @pytest.fixture(autouse=True)
 def isolated_home(tmp_path, monkeypatch):
-    """Never read or write the real ~/.freehand (a real sign-in must not reach the fake servers)."""
-    home = tmp_path / "freehand-home"
-    monkeypatch.setenv("FREEHAND_HOME", str(home))
-    monkeypatch.delenv("FREEHAND_AUTH_BASE", raising=False)
+    """Never read or write the real ~/.min (a real sign-in must not reach the fake servers)."""
+    home = tmp_path / "min-home"
+    monkeypatch.setenv("MIN_HOME", str(home))
+    monkeypatch.delenv("MIN_AUTH_BASE", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)      # tests talk to fake servers only
     # naming a session takes a model call of its own, which scripted fake servers do not expect; tests of it turn it on
-    monkeypatch.setattr("freehand.session.auto_titles", lambda: False)
+    monkeypatch.setattr("min.session.auto_titles", lambda: False)
     # nor a model list fetched ahead of a picker (the tests of it turn it on); each test starts with none kept
-    monkeypatch.setattr("freehand.ui.WARM", False)
-    monkeypatch.setattr("freehand.ui._models_seen", {})
+    monkeypatch.setattr("min.ui.WARM", False)
+    monkeypatch.setattr("min.ui._models_seen", {})
     return home

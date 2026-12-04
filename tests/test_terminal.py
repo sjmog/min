@@ -23,8 +23,8 @@ from rich.text import Text
 
 from fakes import FakeResponses, call, say
 from repl_driver import Driver, wait_until
-from freehand import meter, session, style, tui, ui, updates
-from freehand.runtime import auth, providers
+from min import meter, session, style, tui, ui, updates
+from min.runtime import auth, providers
 
 DARK, LIGHT = style.PALETTES["dark"], style.PALETTES["light"]
 GROUND = {"dark": "#0B0B0C", "light": "#F5F5F2"}                  # the logo kit's ink and paper
@@ -652,7 +652,7 @@ def test_a_newer_min_goes_on_with_the_session_once_nothing_is_typed(tmp_path, mo
     cfg = drv.app.agent.cfg                            # what it ran with, kept though the session's own file differs
     assert went_on[0][1:] == ["--resume", d.name, "--model", cfg["model"], "--effort", cfg["reasoning_effort"]]
     assert drv.rc == 0
-    assert os.environ.pop("FREEHAND_UPDATED_TO") == "4f1c2e9a7b"
+    assert os.environ.pop("MIN_UPDATED_TO") == "4f1c2e9a7b"
     assert "Session saved" not in drv.out
 
 def test_copy_puts_the_models_last_reply_on_the_clipboard(tmp_path, monkeypatch):

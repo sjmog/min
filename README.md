@@ -32,7 +32,7 @@ sign-in, `/model` lists a model of each service; picking one signs you in (Conti
 paste an API key: OpenAI, Anthropic, OpenRouter, Google Gemini, DeepSeek, Moonshot Kimi, Alibaba Qwen, Z.ai GLM,
 MiniMax, xAI, Groq, Mistral). The model is then used and saved for new sessions.
 
-Keys are kept in `~/.freehand/auth.json`, readable only by you. Claude subscriptions cannot be used; Claude models need
+Keys are kept in `~/.min/auth.json`, readable only by you. Claude subscriptions cannot be used; Claude models need
 an API key. Gateways and local servers (LiteLLM, Ollama, vLLM) work through config ([docs/gateway.md](docs/gateway.md)).
 
 ## Use

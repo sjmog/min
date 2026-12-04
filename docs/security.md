@@ -5,7 +5,7 @@ boundary around min, and inside it every decision is the model's.
 
 - **Commands run as you.** Every command the model runs can read and write any file your account can, use the
   network, and use your credentials (SSH keys, git, cloud CLIs). Nothing asks first, in the terminal or a
-  headless run. A `pre_bash` hook in `~/.freehand/config.json` sees each command first and can refuse it.
+  headless run. A `pre_bash` hook in `~/.min/config.json` sees each command first and can refuse it.
 - **For code you do not trust, use a container or a VM.** [container.md](container.md) has a Dockerfile
   and the commands to run min in it on your project, signed in, without the rest of your home directory.
 - **Repository content is untrusted input.** The first time you start min in a folder it asks whether you trust
@@ -21,8 +21,8 @@ boundary around min, and inside it every decision is the model's.
 - **Undo is a convenience, not a backup.** `/undo` restores files in the working directory from per-turn snapshots.
   Files your `.gitignore` excludes, files over 1 MB, dependency and cache folders (`node_modules`, `.venv`, ...),
   anything outside the working directory and anything sent over the network are not covered.
-- **Local files.** Credentials (the sign-in and saved API keys) are stored in `~/.freehand/auth.json` (mode 0600).
-  Commands run as you, so they can read it too. Sessions in `~/.freehand/sessions/` are plain text and contain
+- **Local files.** Credentials (the sign-in and saved API keys) are stored in `~/.min/auth.json` (mode 0600).
+  Commands run as you, so they can read it too. Sessions in `~/.min/sessions/` are plain text and contain
   everything the model saw, including any secret a command printed.
 - **MCP servers are yours.** They come from your own `config.json`, never from a repository, and a call runs with
   your permissions like any other command.

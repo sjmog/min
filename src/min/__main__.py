@@ -1,5 +1,5 @@
 import sys
 
-from freehand.cli import main
+from min.cli import main
 
 sys.exit(main())

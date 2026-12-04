@@ -22,7 +22,7 @@ min mcp              # MCP servers: list, add (--persistent for long-lived stdio
 min sessions         # list (--all), `sessions export <id> [-o page.html]`, `sessions rm <id>`
 min stats            # token use over the last 7 days, next to Codex and Claude Code from their local logs
 min doctor           # offline environment and security self-check (no API calls)
-min gc               # reclaim disk space under ~/.freehand (--days 30, --dry-run)
+min gc               # reclaim disk space under ~/.min (--days 30, --dry-run)
 min update           # upgrade now, with whichever tool installed min
 ```
 
@@ -30,7 +30,7 @@ Without a ChatGPT sign-in, the OpenAI API key is used: `OPENAI_API_KEY`, or the 
 `min login openai`. An interactive session starts on an empty input with no model: a message asks for one to be
 chosen with `/model`. Before any sign-in, `/model` lists a model of each service and signs in to the one picked
 (continue with ChatGPT, or paste the service's API key); the model is then used and saved for new sessions. A pasted
-key is typed unseen and kept in `~/.freehand/auth.json` only. `/login` lists the ways to sign in at any time,
+key is typed unseen and kept in `~/.min/auth.json` only. `/login` lists the ways to sign in at any time,
 including a gateway or a local server.
 
 ## Providers
@@ -47,9 +47,9 @@ Choose a frontier model, such as GPT-6-astra, Claude Opus 5.5 or Gemini 4 Carbon
 model; with lower-tier models (GPT-6 Sol, Claude Sonnet 5.5, DeepSeek V4.1 Flash) the paper found each model's
 first-party harness scoring higher.
 
-`"provider": "anthropic"` in `~/.freehand/config.json` makes a provider the default, and so does
+`"provider": "anthropic"` in `~/.min/config.json` makes a provider the default, and so does
 `min login anthropic --default`. The first credential you add decides it by itself. A saved key is kept in
-`~/.freehand/auth.json`, which only your account can read; a key in the environment is passed on to commands.
+`~/.min/auth.json`, which only your account can read; a key in the environment is passed on to commands.
 Every setting is in [config.md](config.md).
 
 ## In a session
@@ -91,7 +91,7 @@ sharing.
 |---|---|
 | `/model`, `/effort`, `/thinking`, `/theme`, `/resume` | arrow-key pickers; `/model` also takes a name it does not list |
 | `/theme auto` | follow the terminal's background, asked at every start |
-| `/resume` keys | Ctrl-A every folder's sessions, Ctrl-R rename, Ctrl-D delete (to `~/.freehand/trash`) |
+| `/resume` keys | Ctrl-A every folder's sessions, Ctrl-R rename, Ctrl-D delete (to `~/.min/trash`) |
 | `/init`, `/review` | ask the model to write an AGENTS.md for this repository, or to review the uncommitted changes |
 | `/context` | open the model's editable transcript in `$EDITOR` |
 | `/skills` | the skills this folder's sessions are told about |
@@ -112,14 +112,14 @@ sharing.
 A word after `/` that is no command is not sent to the model: min says so and offers the closest one.
 
 A turn longer than 30 seconds rings the terminal bell when it ends; set `"notify": "system"` (macOS notification) or
-`"off"` in `~/.freehand/config.json`.
+`"off"` in `~/.min/config.json`.
 
 ## What the model is given
 
 The first message of a session carries the environment (cwd, OS, shell, date, git root), your own
-`~/.freehand/AGENTS.md` if you keep one, every `AGENTS.md` from the repository root down to the current directory
+`~/.min/AGENTS.md` if you keep one, every `AGENTS.md` from the repository root down to the current directory
 (`CLAUDE.md` where a directory has no `AGENTS.md`), and one line per skill. The system prompt is
-[`src/freehand/prompt.md`](../src/freehand/prompt.md): seven lines.
+[`src/min/prompt.md`](../src/min/prompt.md): seven lines.
 
 ## Skills
 
@@ -134,15 +134,15 @@ description: Cut a release: bump the version, tag, build, publish.
 1. ...
 ```
 
-min looks in `~/.freehand/skills/`, and in a folder you trust also in `.agents/skills/` and
-`.freehand/skills/` of the repository and of the current directory. The model is told each skill's name,
+min looks in `~/.min/skills/`, and in a folder you trust also in `.agents/skills/` and
+`.min/skills/` of the repository and of the current directory. The model is told each skill's name,
 description and path, and reads the file itself when a task matches; nothing of a skill is in the context until
 then. `min skills` (or `/skills`) lists what a session is told about. Without skills the first message is what
 it was. `/NAME` (a skill's name) asks the model to use that skill.
 
 ### Your own commands
 
-A Markdown file in `~/.freehand/commands/` (and, in a folder you trust, in `.freehand/commands/` of the repository)
+A Markdown file in `~/.min/commands/` (and, in a folder you trust, in `.min/commands/` of the repository)
 is a command named after it: `/fix-issue 42` sends the text of `fix-issue.md`,
 with `42` put in at `$ARGUMENTS` (or after the text). A `description:` between `---` lines at the top is shown in
 the `/` menu. It sends a message as you would type it; min's own commands keep their names.
@@ -160,7 +160,7 @@ min mcp tools files read_file   # one tool with its description and input schema
 min mcp call files read_file '{"path": "todo.md"}'
 ```
 
-Servers are kept under `mcp_servers` in `~/.freehand/config.json`. `${NAME}` in `--env` and `--header` values is
+Servers are kept under `mcp_servers` in `~/.min/config.json`. `${NAME}` in `--env` and `--header` values is
 read from the environment at each call, so a token does not have to be in the file.
 
 A session whose first message is sent while servers are set up is told their names and the `tools` and `call`
@@ -207,8 +207,8 @@ credentials. That is by design: you draw the boundary around min, not inside it.
 you do not trust, run min in a container or a VM ([container.md](container.md) has a ready setup).
 
 The first interactive start in a folder asks whether you trust it; the answer is kept per repository under `projects`
-in `~/.freehand/config.json`. Trust decides one thing: whether the folder's `AGENTS.md` (or `CLAUDE.md`) and its
-project skills (`.agents/skills/`, `.freehand/skills/`) go into the first message of a session. A folder you have
+in `~/.min/config.json`. Trust decides one thing: whether the folder's `AGENTS.md` (or `CLAUDE.md`) and its
+project skills (`.agents/skills/`, `.min/skills/`) go into the first message of a session. A folder you have
 not trusted cannot add instructions to the model that way. It does not limit what commands can do.
 
 What still keeps a mistake small:
@@ -226,7 +226,7 @@ See the [security model](security.md).
 ## Undo
 
 Before each of your messages the files are snapshotted into a private repository for the folder, shared by its
-sessions, in `~/.freehand/snapshots/` (in a git repository it reads the project's own objects instead of copying
+sessions, in `~/.min/snapshots/` (in a git repository it reads the project's own objects instead of copying
 them, and never writes to your repository, index or branches); `/undo` restores them, one turn at a time. Files your `.gitignore` excludes are not
 snapshotted, nor are files over 1 MB (data, media, archives) or folders that can be made again (`node_modules`,
 `.venv`, `venv`, `__pycache__`, tool caches); a file left out once stays out for the session. The snapshot is taken
@@ -237,18 +237,18 @@ is off when the working directory is your home directory.
 
 | Path | Contents |
 |---|---|
-| `~/.freehand/auth.json` | credentials (mode 0600): the ChatGPT sign-in and saved API keys |
-| `~/.freehand/config.json` | your settings: every key is in [config.md](config.md) |
-| `~/.freehand/AGENTS.md` | your own instructions for every session |
-| `~/.freehand/skills/` | your skills |
-| `~/.freehand/sessions/` | one directory per session: transcript, journal, call trace, its list of snapshots |
-| `~/.freehand/snapshots/` | one repository per folder worked in, holding the snapshots of all its sessions |
-| `~/.freehand/models.json` | cached model list and context windows |
+| `~/.min/auth.json` | credentials (mode 0600): the ChatGPT sign-in and saved API keys |
+| `~/.min/config.json` | your settings: every key is in [config.md](config.md) |
+| `~/.min/AGENTS.md` | your own instructions for every session |
+| `~/.min/skills/` | your skills |
+| `~/.min/sessions/` | one directory per session: transcript, journal, call trace, its list of snapshots |
+| `~/.min/snapshots/` | one repository per folder worked in, holding the snapshots of all its sessions |
+| `~/.min/models.json` | cached model list and context windows |
 
 ## Prices
 
 The cost shown to you and to the model comes from a built-in table of list prices
-(`PRICING` in [`runtime/agent.py`](../src/freehand/runtime/agent.py), with the date each block was read). Providers
+(`PRICING` in [`runtime/agent.py`](../src/min/runtime/agent.py), with the date each block was read). Providers
 change prices; when the table is out of date, set `pricing_per_token` in a session's `config.json`. A model the table
 does not know shows no cost rather than a wrong one. With a ChatGPT sign-in the figure is what the tokens would cost
 at API prices, not what you are charged.

@@ -14,17 +14,17 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-PKG = Path(__file__).resolve().parents[1] / "src" / "freehand"
+PKG = Path(__file__).resolve().parents[1] / "src" / "min"
 RUNTIME = PKG / "runtime"
 PROMPT = PKG / "prompt.md"
 TEST_PRICING = {"input": 1e-5, "cached_input": 1e-6, "output": 5e-5}
 
 
 def load_runtime(session: Path):
-    os.environ["FREEHAND_SESSION"] = str(session)
-    spec = importlib.util.spec_from_file_location("freehand_runtime_under_test", RUNTIME / "agent.py")
+    os.environ["MIN_SESSION"] = str(session)
+    spec = importlib.util.spec_from_file_location("min_runtime_under_test", RUNTIME / "agent.py")
     mod = importlib.util.module_from_spec(spec)
-    sys.modules["freehand_runtime_under_test"] = mod
+    sys.modules["min_runtime_under_test"] = mod
     spec.loader.exec_module(mod)
     return mod
 
@@ -133,7 +133,7 @@ def make_session(tmp_path: Path, url: str, **config) -> Path:
 
 
 def run_runner(h: Path, timeout=120) -> subprocess.CompletedProcess:
-    return subprocess.run(["bash", str(h / "src" / "run.sh")], env={**os.environ, "FREEHAND_SESSION": str(h)},
+    return subprocess.run(["bash", str(h / "src" / "run.sh")], env={**os.environ, "MIN_SESSION": str(h)},
                           capture_output=True, text=True, timeout=timeout)
 
 

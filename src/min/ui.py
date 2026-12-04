@@ -38,10 +38,10 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
-from freehand import __version__, cli, export, hooks, inputs, meter, session, style, tui, updates, usercommands
-from freehand.runtime import auth, providers
-from freehand.runtime.agent import Agent, Cancelled, SessionBusy, image_mime, image_part, plan_signs
-from freehand.snapshots import SnapshotError, Snapshots
+from min import __version__, cli, export, hooks, inputs, meter, session, style, tui, updates, usercommands
+from min.runtime import auth, providers
+from min.runtime.agent import Agent, Cancelled, SessionBusy, image_mime, image_part, plan_signs
+from min.snapshots import SnapshotError, Snapshots
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # the commands as /help groups them; the `/` menu lists them in this order
@@ -1480,8 +1480,8 @@ class Interactive:
             self.c.file.flush()
         if self.resumed and self.agent.items:
             self.replay()
-        if os.environ.get("FREEHAND_UPDATED_TO"):
-            to = os.environ.pop("FREEHAND_UPDATED_TO")
+        if os.environ.get("MIN_UPDATED_TO"):
+            to = os.environ.pop("MIN_UPDATED_TO")
             self.renderer.notice("Reloaded min's source" if to == updates.SOURCE_CHANGED
                                  else f"Updated min to {to[:7]}")
 
@@ -1530,7 +1530,7 @@ class Interactive:
                         self.set_session_config("context_window", window)
             except Exception:  # noqa: BLE001  (offline or signed out: the built-in table stays in use)
                 pass
-        threading.Thread(target=work, name="freehand-models", daemon=True).start()
+        threading.Thread(target=work, name="min-models", daemon=True).start()
 
     def run(self) -> int:
         from prompt_toolkit.patch_stdout import patch_stdout
@@ -1541,13 +1541,13 @@ class Interactive:
         self.refresh_models_later()
         warm_models(self.agent.cfg)                  # /model and Alt-P then open at once
         self.prompt = self.make_prompt()
-        threading.Thread(target=self.follow_output, name="freehand-follow", daemon=True).start()
+        threading.Thread(target=self.follow_output, name="min-follow", daemon=True).start()
         running = updates.installed_from()
         if running and session.load_settings().get("auto_update", True) is not False:
-            threading.Thread(target=self.update_when_idle, args=(running[2],), name="freehand-update", daemon=True).start()
+            threading.Thread(target=self.update_when_idle, args=(running[2],), name="min-update", daemon=True).start()
         source = updates.checkout()
-        if source is not None and os.environ.get("FREEHAND_RELOAD", "1") != "0":
-            threading.Thread(target=self.reload_when_saved, args=(source,), name="freehand-reload", daemon=True).start()
+        if source is not None and os.environ.get("MIN_RELOAD", "1") != "0":
+            threading.Thread(target=self.reload_when_saved, args=(source,), name="min-reload", daemon=True).start()
         try:
             return self.loop(patch_stdout)
         finally:
@@ -1597,7 +1597,7 @@ class Interactive:
         self._wait_snapshot()                          # its messages.json is written when it ends
         sys.stdout.write(("\x1b[?1049l" if self.log is not None else "") + "\x1b[?7h\x1b[?25h")
         sys.stdout.flush()
-        os.environ["FREEHAND_UPDATED_TO"] = self.updated
+        os.environ["MIN_UPDATED_TO"] = self.updated
         model, effort = self.agent.cfg.get("model"), self.agent.cfg.get("reasoning_effort")
         try:
             os.chdir(self.cwd)                         # where /resume took this session, the folder it works in
@@ -1606,7 +1606,7 @@ class Interactive:
                                    *(["--model", str(model)] if model else []),
                                    *(["--effort", str(effort)] if effort else [])])
         except OSError:
-            os.environ.pop("FREEHAND_UPDATED_TO")
+            os.environ.pop("MIN_UPDATED_TO")
             print(f"min could not restart after updating; min --resume {self.dir.name} goes on")
 
     def goodbye(self) -> str:
@@ -1833,7 +1833,7 @@ class Interactive:
                 if late:
                     self.send_now()
 
-        self.worker = threading.Thread(target=work, name="freehand-turn", daemon=True)
+        self.worker = threading.Thread(target=work, name="min-turn", daemon=True)
         self.worker.start()
 
     def return_pending(self) -> None:
@@ -1975,7 +1975,7 @@ class Interactive:
             self.renderer.close_turn(Text(receipt(self.agent, elapsed, spent), "dim"))
             if not getattr(self, "titling", False) and session.auto_titles():
                 self.titling = True                       # one try per session opened: a failed one is not repeated
-                threading.Thread(target=session.auto_title, args=(self.dir,), name="freehand-title", daemon=True).start()
+                threading.Thread(target=session.auto_title, args=(self.dir,), name="min-title", daemon=True).start()
         self.notify(elapsed, status)
         window = self.agent.cfg.get("context_window")
         if window and self.agent.meta["last_context_tokens"] >= 0.85 * window and status != "context_full":
@@ -2218,7 +2218,7 @@ class Interactive:
         return found
 
     def status(self) -> None:
-        from freehand import mcp
+        from min import mcp
         m, cfg = self.agent.meta, self.agent.cfg
         grid = Table.grid(padding=(0, 3))
         grid.add_column(style="dim", no_wrap=True)
@@ -2624,7 +2624,7 @@ class Interactive:
     def mcp(self, arg: str = "") -> None:
         """The person's MCP servers; one of them, asked for its tools. Looking only: the model reaches a server from
         bash, and servers are added and removed with `min mcp`."""
-        from freehand import mcp
+        from min import mcp
         known = mcp.servers(session.load_settings())
         if not known:
             self.say("No MCP servers. Add one from a shell: `min mcp add NAME -- COMMAND [ARGS...]` or "
@@ -2915,7 +2915,7 @@ def warm_models(cfg: dict[str, Any]) -> None:
         finally:
             with _models_lock:
                 _models_warming.discard(key)
-    threading.Thread(target=fetch, name="freehand-models", daemon=True).start()
+    threading.Thread(target=fetch, name="min-models", daemon=True).start()
 
 
 def _fetch_models(cfg: dict[str, Any]) -> list[str]:
@@ -2946,7 +2946,7 @@ def discard(d: Path) -> None:
     """Remove a session that was never used, with its call trace."""
     import shutil
 
-    from freehand.runtime import calltrace
+    from min.runtime import calltrace
     shutil.rmtree(d, ignore_errors=True)
     shutil.rmtree(calltrace.trace_dir(d), ignore_errors=True)
 

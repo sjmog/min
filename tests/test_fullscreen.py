@@ -6,7 +6,7 @@ import re
 import pytest
 
 from fakes import FakeResponses, say
-from freehand import session
+from min import session
 from pty_driver import Pty, environment
 
 
@@ -89,7 +89,7 @@ def test_small_terminal_setup_reaches_every_choice_and_shows_how_to_cancel(tmp_p
         term.close()
 
 
-def test_a_task_after_freehand_is_the_first_message(tmp_path, isolated_home):
+def test_a_task_after_min_is_the_first_message(tmp_path, isolated_home):
     # `min "fix the test"`, as `claude "..."` starts: the session opens and the message is sent at once.
     work = tmp_path / "work"
     work.mkdir()
@@ -121,5 +121,5 @@ def test_a_task_after_freehand_is_the_first_message(tmp_path, isolated_home):
     (["-p", "task"], ["-p", "task"], None),
 ])
 def test_the_first_word_that_is_no_command_is_the_message(argv, rest, first):
-    from freehand import cli
+    from min import cli
     assert cli.first_message(argv, {"sessions", "login", "web"}) == (rest, first)

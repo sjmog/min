@@ -5,7 +5,7 @@ The first sign-in registers this app with `client_id=dynamic_agent_client`; Open
 the user and workspace, which every later sign-in and refresh uses. The access token is a Bearer token for the normal
 `api.openai.com/v1/responses` endpoint and draws on the user's ChatGPT plan usage.
 
-Credentials live in $FREEHAND_HOME/auth.json (default ~/.freehand), written atomically with mode 0600. Tokens are never
+Credentials live in $MIN_HOME/auth.json (default ~/.min), written atomically with mode 0600. Tokens are never
 logged or printed. Standard library only, Python 3.9+.
 """
 from __future__ import annotations
@@ -54,11 +54,11 @@ class NeedLogin(AuthError):
 
 
 def home() -> Path:
-    return Path(os.environ.get("FREEHAND_HOME") or (Path.home() / ".freehand"))
+    return Path(os.environ.get("MIN_HOME") or (Path.home() / ".min"))
 
 
 def auth_base() -> str:
-    return (os.environ.get("FREEHAND_AUTH_BASE") or "https://auth.openai.com").rstrip("/")
+    return (os.environ.get("MIN_AUTH_BASE") or "https://auth.openai.com").rstrip("/")
 
 
 def b64url(data: bytes) -> str:

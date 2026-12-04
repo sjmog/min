@@ -22,13 +22,13 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends git curl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
-# Built from the source on GitHub; --build-arg FREEHAND_SPEC=<path or URL> picks another
-ARG FREEHAND_SPEC=git+https://github.com/sjmog/min
-RUN pip install --no-cache-dir "$FREEHAND_SPEC"
+# Built from the source on GitHub; --build-arg MIN_SPEC=<path or URL> picks another
+ARG MIN_SPEC=git+https://github.com/sjmog/min
+RUN pip install --no-cache-dir "$MIN_SPEC"
 
 # min's own home (sign-in, sessions, settings) lives in a volume, not in your home directory.
-ENV FREEHAND_HOME=/freehand-home
-RUN mkdir -p /freehand-home /work && chmod 777 /freehand-home /work
+ENV MIN_HOME=/min-home
+RUN mkdir -p /min-home /work && chmod 777 /min-home /work
 WORKDIR /work
 ENTRYPOINT ["min"]
 ```
@@ -45,7 +45,7 @@ docker build -t min .
 **With an API key** (the simplest): pass it from your environment.
 
 ```bash
-docker run --rm -it -v "$PWD":/work -v freehand-home:/freehand-home -e OPENAI_API_KEY min
+docker run --rm -it -v "$PWD":/work -v min-home:/min-home -e OPENAI_API_KEY min
 ```
 
 Use `-e ANTHROPIC_API_KEY` and `--provider anthropic` for Claude, or the variable your gateway uses.
@@ -54,8 +54,8 @@ Use `-e ANTHROPIC_API_KEY` and `--provider anthropic` for Claude, or the variabl
 container. Sign in on your machine into a min home kept only for the container, and mount that:
 
 ```bash
-FREEHAND_HOME=~/.freehand-container min login
-docker run --rm -it -v "$PWD":/work -v ~/.freehand-container:/freehand-home min
+MIN_HOME=~/.min-container min login
+docker run --rm -it -v "$PWD":/work -v ~/.min-container:/min-home min
 ```
 
 Keep that folder for the container only: do not point an ordinary `min` session on your machine at it, since
@@ -66,17 +66,17 @@ the container can write to its settings (hooks among them).
 Everything after the image name goes to `min`:
 
 ```bash
-docker run --rm -it -v "$PWD":/work -v freehand-home:/freehand-home -e OPENAI_API_KEY min          # a session
-docker run --rm -it -v "$PWD":/work -v freehand-home:/freehand-home -e OPENAI_API_KEY min -c       # continue it
-docker run --rm -v "$PWD":/work -v freehand-home:/freehand-home -e OPENAI_API_KEY min -p "fix the failing test"
+docker run --rm -it -v "$PWD":/work -v min-home:/min-home -e OPENAI_API_KEY min          # a session
+docker run --rm -it -v "$PWD":/work -v min-home:/min-home -e OPENAI_API_KEY min -c       # continue it
+docker run --rm -v "$PWD":/work -v min-home:/min-home -e OPENAI_API_KEY min -p "fix the failing test"
 ```
 
-The sessions, the folder's trust answer and `/undo` snapshots stay in the `freehand-home` volume between runs.
+The sessions, the folder's trust answer and `/undo` snapshots stay in the `min-home` volume between runs.
 
 - **File ownership (Linux).** The container runs as root, so files it creates in the project belong to root. Add
   `--user "$(id -u):$(id -g)" -e HOME=/tmp` to run as you, and use it on every run with that volume: a volume first
   used as root keeps its sessions root's, and a later run as you cannot write there (`docker volume rm
-  freehand-home` starts it again).
+  min-home` starts it again).
 - **The project looks empty inside (macOS).** Colima and some other runtimes share only your home directory with
   their VM by default, so a project elsewhere (under `/tmp`, another disk) is mounted as an empty folder. Keep the
   project under your home directory, or add the path to the runtime's mounts.

@@ -13,9 +13,9 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from freehand import __version__
-from freehand.runtime import agent as runtime
-from freehand.runtime import auth, providers
+from min import __version__
+from min.runtime import agent as runtime
+from min.runtime import auth, providers
 
 PROMPT = Path(__file__).resolve().parent / "prompt.md"
 CHECK_MODEL = "gpt-6.1-sol"          # live checks use this model by default, not the benchmark model (gpt-6-astra)
@@ -96,7 +96,7 @@ def save_key(label: str, provider: str | None, name: str, key: str, default: boo
     """Save an API key under *name* in auth.json (nowhere else) and, when it is the only credential there is or
     *default* is set, make its provider (and service preset) the one new sessions use. Returns what to tell the
     person, and whether another provider/service is still the default."""
-    from freehand import session
+    from min import session
     store = auth.Store()
     others = store.has_login() or any(providers.api_key(v[2]) for v in KEY_SERVICES.values())
     store.set_api_key(name, key)
@@ -118,7 +118,7 @@ def save_key(label: str, provider: str | None, name: str, key: str, default: boo
 
 def preset_settings(provider: str, service: str | None) -> dict[str, Any]:
     """The settings a service reached through openai-chat needs besides its provider (its address, key, model)."""
-    from freehand import session
+    from min import session
     preset = session.SERVICES.get(service or "") or {}
     return {k: preset[k] for k in ("api_base", "api_key_env", "model") if k in preset and provider == providers.CHAT}
 
@@ -135,7 +135,7 @@ def login_key(args: argparse.Namespace, label: str, provider: str | None, name: 
     said, other_default = save_key(label, provider, name, key, default=args.default, service=args.service)
     print("\n".join(said))
     if other_default:
-        from freehand import session
+        from min import session
         preset = session.SERVICES.get(args.service or "") or {}
         flags = f"--provider {provider}" + (
             f" --api-base {preset['api_base']} --api-key-env {name}" if preset.get("api_base") else "")
@@ -180,7 +180,7 @@ def cmd_login(args: argparse.Namespace) -> int:
               f"your usage at {auth.USAGE_URL}\n")
     print(plan_line())
     if args.default:
-        from freehand import session
+        from min import session
         session.set_default_provider(providers.RESPONSES)
     return 0
 
@@ -207,7 +207,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     """Every credential min could use, without showing any of them."""
     import os
 
-    from freehand import session
+    from min import session
     store = auth.Store()
     acct = store.active()
     signed_in = bool(acct and acct.get("refresh_token"))
@@ -237,7 +237,7 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 def cmd_models(args: argparse.Namespace) -> int:
     """The models of the provider new sessions use (or --provider), with whatever credential a session would."""
-    from freehand import session
+    from min import session
     if getattr(args, "sync", False):
         try:
             count = session.sync_catalog(url=args.catalog_url or None)
@@ -294,7 +294,7 @@ def _tool_outputs(items: list[dict[str, Any]], prov_name: str) -> list[str]:
 def cmd_check(args: argparse.Namespace) -> int:
     """Live check of a provider or the ChatGPT sign-in: model list, then a tiny agent run that streams, calls bash,
     carries reasoning and harness status messages across requests, and finishes."""
-    from freehand import session as sess
+    from min import session as sess
     ok = True
 
     def report(passed: bool, text: str) -> None:
@@ -399,7 +399,7 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 def ask_trust(cwd: Path) -> bool | None:
     """The first time in a folder: whether the person trusts what is in it. None when they backed out."""
-    from freehand import session, style, tui
+    from min import session, style, tui
     palette = style.PALETTES[style.detect(session.load_settings().get("theme"))]
     rows = [("Yes, I trust this folder", "its AGENTS.md and project skills are loaded"),
             ("No", "its AGENTS.md and project skills are left out")]
@@ -418,7 +418,7 @@ def run_print(task: str, cwd: Path, overrides: dict[str, Any], as_json: bool = F
     task is the next message of an earlier session; `-` reads the task from standard input."""
     from rich.console import Console
 
-    from freehand import session, ui
+    from min import session, ui
     if task.strip() == "-":
         task = sys.stdin.read()
     if not task.strip():
@@ -455,7 +455,7 @@ def run_print(task: str, cwd: Path, overrides: dict[str, Any], as_json: bool = F
         agent.load_config()
         problem = session.credentials_problem(agent.cfg)
         if problem:                                  # before any request: the service would only answer 401
-            from freehand.runtime import calltrace
+            from min.runtime import calltrace
             shutil.rmtree(d, ignore_errors=True)
             shutil.rmtree(calltrace.trace_dir(d), ignore_errors=True)
             print(problem, file=sys.stderr)
@@ -506,7 +506,7 @@ def parse(parser: argparse.ArgumentParser, argv: list[str]) -> argparse.Namespac
 
 
 def pick_session(cwd: Path, wanted: str | None, latest: bool) -> Path | None:
-    from freehand import session
+    from min import session
     if wanted:
         root = session.sessions_dir()
         matches = sorted(d for d in root.iterdir() if d.is_dir() and d.name.startswith(wanted)) if root.is_dir() else []
@@ -520,7 +520,7 @@ def pick_session(cwd: Path, wanted: str | None, latest: bool) -> Path | None:
         return None
     if latest:
         return found[0]["path"]
-    from freehand import style, tui, ui
+    from min import style, tui, ui
     palette = style.PALETTES[style.detect(session.load_settings().get("theme"))]
     pick = tui.select("Resume a session", ui.session_rows(found), style=style.pt_style(palette),
                       subtitle="Esc starts a new session")
@@ -531,7 +531,7 @@ def run_interactive(cwd: Path, args: argparse.Namespace, overrides: dict[str, An
     if not sys.stdin.isatty():
         print("The interactive session needs a terminal; use `min -p \"<task>\"` for scripts.", file=sys.stderr)
         return 2
-    from freehand import session, ui
+    from min import session, ui
     d = pick_session(cwd, args.resume or None, args.cont) if (args.cont or args.resume is not None) else None
     resumed = d is not None
     if d is not None and getattr(args, "fork", False):   # --fork: go on in a copy; the session picked stays as it was
@@ -555,14 +555,14 @@ def run_interactive(cwd: Path, args: argparse.Namespace, overrides: dict[str, An
 
 
 def cmd_sessions(args: argparse.Namespace) -> int:
-    from freehand import session
+    from min import session
     if args.action in ("rm", "export"):
         d = session.find(args.id) if args.id else None
         if d is None:
             print(f"No single session matches {args.id!r} (see `min sessions`).", file=sys.stderr)
             return 1
         if args.action == "export":
-            from freehand import export
+            from min import export
             html = args.html or bool(args.output and args.output.lower().endswith((".html", ".htm")))
             text = export.export_html(d) if html else session.export_markdown(d)
             if args.output:
@@ -574,7 +574,7 @@ def cmd_sessions(args: argparse.Namespace) -> int:
         if not args.yes and input(f"Delete session {d.name} ({session.info(d).get('title') or 'untitled'})? [y/N] ").lower() != "y":
             return 1
         import shutil
-        from freehand.runtime import calltrace
+        from min.runtime import calltrace
         shutil.rmtree(d)
         shutil.rmtree(calltrace.trace_dir(d), ignore_errors=True)
         print(f"Deleted {d.name}")
@@ -596,8 +596,8 @@ def cmd_sessions(args: argparse.Namespace) -> int:
 def cmd_trace(args: argparse.Namespace) -> int:
     """What every model call of a session was sent and got back, from its log/trace (see runtime/calltrace.py)."""
     import json
-    from freehand import session
-    from freehand.runtime import calltrace
+    from min import session
+    from min.runtime import calltrace
     if args.id:
         d = session.find(args.id)
     else:
@@ -652,7 +652,7 @@ def cmd_trace(args: argparse.Namespace) -> int:
 
 def cmd_skills(args: argparse.Namespace) -> int:
     """The skills a session started here would be told about, and where they are looked for."""
-    from freehand import session
+    from min import session
     cwd = Path.cwd()
     trusted = session.trust(cwd) is True
     found = session.skills(cwd, project=trusted)
@@ -671,7 +671,7 @@ def cmd_mcp(args: argparse.Namespace) -> int:
     """The person's MCP servers: list, add, remove; and what the model runs from bash: tools, call."""
     import re
 
-    from freehand import mcp, session
+    from min import mcp, session
     settings = session.read_settings()
     raw = settings.get("mcp_servers") if isinstance(settings.get("mcp_servers"), dict) else {}
     known = mcp.servers(settings)
@@ -789,7 +789,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     import os as _os
     import stat
 
-    from freehand import session
+    from min import session
     ok = True
 
     def row(passed: bool | None, label: str, detail: str) -> None:
@@ -828,7 +828,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     editor = _os.environ.get("VISUAL") or _os.environ.get("EDITOR") or "unset"
     clip = ("osascript" if sys.platform == "darwin" else shutil.which("wl-paste") or shutil.which("xclip") or "none")
     row(True, "tools", f"editor={editor}, clipboard={clip}, node={'yes' if shutil.which('node') else 'no'}")
-    # 5. Disk usage under ~/.freehand
+    # 5. Disk usage under ~/.min
     sizes = {name: _dir_bytes(home / name) for name in ("sessions", "trace", "snapshots", "trash")}
     total = sum(sizes.values())
     parts = ", ".join(f"{k} {_fmt_bytes(v)}" for k, v in sizes.items() if v)
@@ -838,8 +838,8 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def cmd_gc(args: argparse.Namespace) -> int:
-    """Reclaim disk space under ~/.freehand (old trash, orphan traces, stale snapshots, rotated logs, old outputs)."""
-    from freehand import session
+    """Reclaim disk space under ~/.min (old trash, orphan traces, stale snapshots, rotated logs, old outputs)."""
+    from min import session
     home = auth.home()
     cutoff = time.time() - max(0.0, float(args.days)) * 86400.0
     dry = bool(args.dry_run)
@@ -912,7 +912,7 @@ def cmd_gc(args: argparse.Namespace) -> int:
 
 
 def cmd_stats(args: argparse.Namespace) -> int:
-    from freehand import stats
+    from min import stats
     by = stats.collect(args.days)
     print(f"Token use in the last {args.days:g} days (sessions run with min; Codex and Claude Code from their local logs)")
     for line in stats.report(by, args.by_model):
@@ -924,11 +924,11 @@ def cmd_stats(args: argparse.Namespace) -> int:
 
 def cmd_update(args: argparse.Namespace) -> int:
     """The newest release, installed with the tool that installed min."""
-    import freehand
-    from freehand import updates
+    import min as min_package     # the name alone would hide the built-in min()
+    from min import updates
     install = updates.installer()
     if install is None:
-        print(f"min {__version__} runs from a source checkout at {Path(freehand.__file__).resolve().parents[2]}; "
+        print(f"min {__version__} runs from a source checkout at {Path(min_package.__file__).resolve().parents[2]}; "
               "update it with git pull.")
         return 0
     repository = (updates.installed_from() or (updates.SOURCE,))[0]
@@ -1051,7 +1051,7 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_stats)
     sub.add_parser("doctor", help="offline environment and security self-check (no API calls)").set_defaults(
         func=cmd_doctor)
-    p = sub.add_parser("gc", help="reclaim disk space under ~/.freehand (old trash, orphan traces, snapshots)")
+    p = sub.add_parser("gc", help="reclaim disk space under ~/.min (old trash, orphan traces, snapshots)")
     p.add_argument("--days", type=float, default=30,
                    help="clean trash and outputs older than this many days (default 30)")
     p.add_argument("--dry-run", action="store_true", help="show what would be removed without deleting anything")
@@ -1072,7 +1072,7 @@ def main(argv: list[str] | None = None) -> int:
     args.first = first
     if first is not None and args.task is not None:
         parser.error(f"give the task once: after -p, or as {first!r} without -p")
-    from freehand import session
+    from min import session
     try:
         session.read_settings()
     except session.SettingsError as exc:             # going on would mean the defaults, and writing over the file

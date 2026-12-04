@@ -11,8 +11,8 @@ import pytest
 
 from fakes import FakeResponses, call, say
 from repl_driver import Driver, wait_until
-from freehand import cli, session, updates
-from freehand.runtime import auth, providers
+from min import cli, session, updates
+from min.runtime import auth, providers
 
 
 # ---- settings ------------------------------------------------------------------------------------------------------ #
@@ -235,7 +235,7 @@ def test_the_json_stream_opens_with_the_session_and_closes_with_the_result(tmp_p
 
 def test_signing_in_over_ssh_says_how_the_browser_gets_back_and_opens_none(monkeypatch, capsys):
     # The sign-in ends at 127.0.0.1 on the machine min runs on; a browser on another computer cannot reach it.
-    from freehand.runtime import auth
+    from min.runtime import auth
     seen = {}
 
     def fake_login(store, **kw):

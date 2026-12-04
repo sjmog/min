@@ -11,4 +11,4 @@
 - [ ] `uv run pyflakes src tests` prints nothing and `uv run pytest -q` passes
 - [ ] A line under "Unreleased" in `CHANGELOG.md`
 - [ ] No change to what the model sees (prompt, tool descriptions, status line, notes), or benchmark evidence is attached
-- [ ] `src/freehand/runtime/` still uses only the standard library and imports on Python 3.9
+- [ ] `src/min/runtime/` still uses only the standard library and imports on Python 3.9

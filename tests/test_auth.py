@@ -11,13 +11,13 @@ import urllib.request
 import pytest
 
 from fakes import FakeAuth, signed_in_store
-from freehand.runtime import auth
+from min.runtime import auth
 
 
 @pytest.fixture()
 def fake_auth(monkeypatch):
     srv = FakeAuth()
-    monkeypatch.setenv("FREEHAND_AUTH_BASE", srv.url)
+    monkeypatch.setenv("MIN_AUTH_BASE", srv.url)
     yield srv
     srv.close()
 
@@ -108,7 +108,7 @@ def test_nonce_mismatch_is_rejected(fake_auth, monkeypatch):
 
 def test_grant_without_plan_scope_disables_plan_usage(monkeypatch):
     srv = FakeAuth(scope="openid profile email offline_access")
-    monkeypatch.setenv("FREEHAND_AUTH_BASE", srv.url)
+    monkeypatch.setenv("MIN_AUTH_BASE", srv.url)
     try:
         acct, _ = auth.login(auth.Store(), port=0, open_browser=browser(srv), notify=lambda s: None)
     finally:
@@ -154,7 +154,7 @@ def test_list_models_shows_only_listed_plan_models_and_reads_api_key_lists(fake_
 
 
 def test_a_chatgpt_sign_in_is_never_sent_to_another_address_or_over_a_named_key(monkeypatch):
-    from freehand.runtime import agent as agent_mod
+    from min.runtime import agent as agent_mod
     monkeypatch.setattr(auth.Store, "has_login", lambda self: True)
     monkeypatch.setenv("FAKEKEY", "k")
     resp = {"provider": "openai-responses", "auth": "auto"}

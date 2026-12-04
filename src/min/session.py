@@ -1,6 +1,6 @@
 """Sessions on disk, user settings, and the context the first message carries (environment, AGENTS.md).
 
-A session is a runtime directory under $FREEHAND_HOME/sessions/<id>/ with the runtime's usual layout (prompt.md,
+A session is a runtime directory under $MIN_HOME/sessions/<id>/ with the runtime's usual layout (prompt.md,
 config.json, transcript.json, log/, .state/) plus session.json (cwd, created, mode).
 """
 from __future__ import annotations
@@ -21,8 +21,8 @@ try:
 except ImportError:
     fcntl = None  # type: ignore[assignment]
 
-from freehand.runtime import auth, providers
-from freehand.runtime.agent import DEFAULT_CONFIG, base_model
+from min.runtime import auth, providers
+from min.runtime.agent import DEFAULT_CONFIG, base_model
 
 PROMPT = Path(__file__).resolve().parent / "prompt.md"
 DEFAULT_MODEL = "gpt-6.1-sol"
@@ -131,7 +131,7 @@ def read_settings() -> dict[str, Any]:
     if not isinstance(data, dict):
         raise SettingsError(f"{path} must hold a JSON object ({{...}}), not {type(data).__name__}. Fix it, or move "
                             "the file away to start from the defaults.")
-    from freehand.runtime.compaction import validate
+    from min.runtime.compaction import validate
     try:
         validate(data.get("compaction"))
     except ValueError as exc:
@@ -243,7 +243,7 @@ def save_session_setting(config: dict[str, Any], key: str, value: Any) -> None:
         if config.get("gateway") != data.get("gateway"):
             return
         if not config.get("gateway"):
-            from freehand.connections import identity
+            from min.connections import identity
             if identity(config) != identity(data):
                 return
         data[key] = value
@@ -254,7 +254,7 @@ def save_session_setting(config: dict[str, Any], key: str, value: Any) -> None:
 def set_default_provider(name: str, extra: dict[str, Any] | None = None) -> list[str]:
     """Make *name* the provider of new sessions (with optional preset keys like api_base / api_key_env / model).
     Prior connections are retained as profiles; removed active keys are returned for the CLI notice."""
-    from freehand import connections
+    from min import connections
     with _settings_lock():
         data = read_settings()
         updated, dropped = connections.switch_provider(data, name, extra or {})
@@ -297,7 +297,7 @@ def models_cache() -> dict[str, Any]:
 
 
 def refresh_models(token: str, api_base: str, provider: str = providers.RESPONSES) -> list[dict[str, Any]]:
-    """Fetch the model list with its metadata (context windows) and cache it in $FREEHAND_HOME/models.json."""
+    """Fetch the model list with its metadata (context windows) and cache it in $MIN_HOME/models.json."""
     if provider == providers.ANTHROPIC:
         client = providers.anthropic_client(token, api_base, max_retries=1)
         models = [{"slug": m.id, "display_name": m.display_name, "context_window": m.max_input_tokens,
@@ -518,7 +518,7 @@ def fork(d: Path, items: list[dict[str, Any]] | None = None, messages: list[dict
     are the files in the folder: both sessions work on them. (/fork in the terminal, `--resume ID --fork`.)"""
     import shutil
 
-    from freehand.runtime.agent import Agent
+    from min.runtime.agent import Agent
     if items is None:
         try:
             items = json.loads((d / "transcript.json").read_text(encoding="utf-8"))["items"]
@@ -608,8 +608,8 @@ def auto_title(d: Path) -> str | None:
     The model of the session never sees this call, and its tokens are not in the session's cost."""
     import tempfile
 
-    from freehand import export
-    from freehand.runtime.agent import Agent
+    from min import export
+    from min.runtime.agent import Agent
     if json.loads((d / "session.json").read_text(encoding="utf-8")).get("title"):
         return None
     entries = list(export.timeline(d))
@@ -663,7 +663,7 @@ def export_markdown(d: Path, max_output_lines: int = 60) -> str:
            f"min session `{d.name}` · {s.get('cwd')} · {cfg.get('provider', 'openai-responses')} "
            f"{cfg.get('model')} · started {s.get('created')}", ""]
     fence = "````"
-    from freehand import export
+    from min import export
     known = export._known_calls(d)
     try:
         lines = (d / "log" / "journal.jsonl").read_text(encoding="utf-8").splitlines()
@@ -704,11 +704,11 @@ def export_markdown(d: Path, max_output_lines: int = 60) -> str:
             status = "killed (timeout)" if ev.get("killed") else f"exit {ev.get('exit_code')}"
             out += [*body, f"[{status}, {ev.get('duration_s')}s]", fence, ""]
         elif kind == "transcript_edit" and ev.get("viewed"):
-            from freehand.ui import viewed_note
+            from min.ui import viewed_note
             out += [f"> ◉ The model viewed {viewed_note(ev['viewed'])}", ""]
         elif kind == "transcript_edit":
             who = "You edited" if ev.get("when") == "between turns" else "The model edited"
-            from freehand.ui import edit_note
+            from min.ui import edit_note
             note = edit_note({**ev, "before": ev.get("items_before"), "after": ev.get("items_after")})
             out += [f"> ↺ {who} the context: {note}", ""]
         elif kind == "interrupt":
@@ -796,7 +796,7 @@ def environment(cwd: Path) -> str:
 
 
 def user_file() -> Path | None:
-    """The person's own instructions for every session: AGENTS.md in $FREEHAND_HOME."""
+    """The person's own instructions for every session: AGENTS.md in $MIN_HOME."""
     f = auth.home() / "AGENTS.md"
     return f if f.is_file() else None
 
@@ -829,7 +829,7 @@ def skill_dirs(cwd: Path, project: bool = True) -> list[Path]:
     if project:
         cwd = cwd.resolve()
         for base in dict.fromkeys([git_root(cwd) or cwd, cwd]):
-            dirs += [base / ".agents" / "skills", base / ".freehand" / "skills"]
+            dirs += [base / ".agents" / "skills", base / ".min" / "skills"]
     return dirs
 
 
@@ -867,7 +867,7 @@ def context_block(cwd: Path, max_chars: int = 40000, project: bool = True) -> st
         rows = "\n".join(f"- {s['name']}: {s['description']} ({s['path']})" for s in listed)
         parts.append("<skills>\nInstructions the person keeps for particular kinds of task, one file each. Read a "
                      f"file when your task matches its description.\n{rows}\n</skills>")
-    from freehand import mcp
+    from min import mcp
     names = list(mcp.servers(load_settings()))
     if names:
         parts.append(mcp.note(names, own_command() + " mcp"))
@@ -883,4 +883,4 @@ def own_command() -> str:
     found = shutil.which("min")
     if found and Path(found).resolve().parent == Path(sys.executable).parent:
         return "min"
-    return f"{shlex.quote(sys.executable)} -m freehand"
+    return f"{shlex.quote(sys.executable)} -m min"
