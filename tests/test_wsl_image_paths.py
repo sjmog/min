@@ -8,7 +8,7 @@ import pytest
 
 from fakes import FakeResponses, say
 from min import inputs, session
-from repl_driver import Driver, wait_until
+from repl_driver import Driver
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 
