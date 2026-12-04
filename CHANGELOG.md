@@ -6,6 +6,10 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ## Unreleased
 
+## [0.2.6] - 2026-12-04
+
+### Changed
+
 - A command that finishes within half a second no longer flashes its row, "Running…" or an under-way summary
   ("Listing…" before "Listed").
 - A run of shell commands shows a ▸ chevron; clicking it opens the commands and their output, clicking again
