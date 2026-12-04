@@ -34,6 +34,8 @@ def isolated_home(tmp_path, monkeypatch):
     home = tmp_path / "min-home"
     monkeypatch.setenv("MIN_HOME", str(home))
     monkeypatch.delenv("MIN_AUTH_BASE", raising=False)
+    # a test run from inside a min session must never drive that live session (it once overwrote its transcript)
+    monkeypatch.delenv("MIN_SESSION", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)      # tests talk to fake servers only
     # naming a session takes a model call of its own, which scripted fake servers do not expect; tests of it turn it on
     monkeypatch.setattr("min.session.auto_titles", lambda: False)

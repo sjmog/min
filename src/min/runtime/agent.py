@@ -707,6 +707,9 @@ def plan_signs(cfg: dict[str, Any]) -> bool:
 
 
 class Agent:
+    # Session metadata can retain an older version after an upgrade.
+    user_agent = f"min/{VERSION}"
+
     def __init__(self, root: Path = H) -> None:
         self.h = root
         self.log_dir = root / "log"
