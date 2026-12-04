@@ -69,7 +69,7 @@ except ImportError:                    # run as a script (container mode): its o
 StreamFailure, StreamInterrupted = _providers.StreamFailure, _providers.StreamInterrupted
 iter_sse, read_stream = _providers.iter_sse, _providers.read_stream
 
-VERSION = "0.2.5"
+VERSION = "0.2.6"
 H = Path(os.environ.get("MIN_SESSION", "/min"))
 RUNTIME_DIR = Path(__file__).resolve().parent
 RETRY_DELAY_S = 0.2

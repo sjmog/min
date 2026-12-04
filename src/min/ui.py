@@ -89,6 +89,8 @@ DOT, PIPE, BRANCH, CLOSE = "●", " │", " ├─ ", " ╰─ "
 ELBOW = INDENT = " │    "                              # tool output and diffs, under the thread
 FRAMES = tui.SPIN
 FAILED_LINES, FAILED_SHOWN = 8, 3                      # of a failed command's output; failed commands per run
+COMMAND_ROW_AFTER_S = 0.5                              # a running command is shown under the activity line
+WATCH_S = 1.0                                          # how often the update and reload watchers look
 TAIL_LINES = 4                                         # of a running command's output, under the activity line
 WAIT_NOTE_S = 5.0                                      # seconds without a byte back before "Waiting for …"
 MCP_TIMEOUT_S = 30.0                                   # for a server to list its tools when /mcp asks
@@ -339,8 +341,9 @@ class Deferred:
     """A renderable built when it is drawn, at the width it is drawn at: the full screen draws its log again when
     the terminal's width changes (a resize, Cmd+/Cmd-), and what was fitted to the old width is fitted anew."""
 
-    def __init__(self, build: Any, tag: str = "") -> None:
+    def __init__(self, build: Any, tag: str = "", toggle: Any = None) -> None:
         self.build = build
+        self.toggle = toggle                 # a click on its first line opens or folds it (a run of commands)
         self.redraw: Any = None              # set by the full screen's log once printed there
         self.tag = tag                       # "user": a message of yours, which Alt-↑ and Alt-↓ move between
 
@@ -437,6 +440,8 @@ class Commands:
         self.done = False
         self.block: Deferred | None = None
         self.printed = False
+        self.active = False                        # drawn as under way ("Running …"), not yet as done
+        self.open = False                          # clicked open: every command with its output, as ctrl+o shows
 
 
 def tail_lines(body: str, limit: int, hint: str = "") -> list[str]:
@@ -577,8 +582,8 @@ class Renderer:
         """What the model is doing right now, for the activity line: the reasoning step under way by its title,
         else writing, running a command, or thinking. A call tried again counts down to its next attempt and says
         why; a call nothing has come back for yet says it waits for the server (no model thinks without a byte)."""
-        if self.tool and self.tool[0] == "bash":
-            return "Running"
+        if self.tool and self.tool[0] == "bash" and time.time() - self.phase_t0 >= COMMAND_ROW_AFTER_S:
+            return "Running"                      # a quick command keeps the line as it was, not a flash of this
         if self.retrying:
             left = math.ceil(self.retry_until - time.time())
             return f"Retrying in {left}s · {self.retrying}" if left > 0 else f"Retrying now · {self.retrying}"
@@ -951,11 +956,12 @@ class Renderer:
             if g is None:
                 self.gap("tool")
                 g = self.group = Commands()
-                g.block = Deferred(lambda: self.group_text(g))
+                g.block = Deferred(lambda: self.group_text(g), toggle=lambda: self.toggle_group(g))
                 if self.live_blocks:
                     self.c.print(g.block, no_wrap=True, crop=False)
                     g.printed = True
-            g.calls.append({"command": str(args.get("command", "")), "args": args, "result": None})
+            g.calls.append({"command": str(args.get("command", "")), "args": args, "result": None,
+                            "t0": time.time()})
             g.block.changed()
             return
         if self.live:
@@ -1008,15 +1014,24 @@ class Renderer:
             return self.group_detail(g)
         commands = [c["command"] for c in g.calls]
         running = bool(g.calls) and g.calls[-1]["result"] is None
-        line = summary_text(commands, active=running)
+        # "Listing…" for a command done a moment later flashes before "Listed": a quick one goes straight to it
+        g.active = running and time.time() - g.calls[-1].get("t0", 0.0) >= COMMAND_ROW_AFTER_S
+        line = summary_text(commands, active=g.active)
+        if self.live_blocks:                        # only the full screen can redraw it when clicked
+            line = Text("▾ " if g.open else "▸ ", style="dim") + line
         failed = [c for c in g.calls if c["result"] not in (None, STOPPED) and not bash_parts(c["result"])[1]]
-        if not running:
+        if not g.active:
             line.stylize("dim")
         if failed:
             line.append(f" · {len(failed)} failed", style="err")
         if any(c["result"] == STOPPED for c in g.calls):
             line.append(" · stopped", style="dim")
         t = gutter(self.c, Text(BRANCH, style="rule"), line, Text(PIPE + "  ", style="rule"))
+        if g.open and self.live_blocks:
+            t.append("\n")
+            t.append_text(self.group_detail(g))
+        if self.live_blocks:                        # a failure is counted on the line; a click shows which and why
+            return t
         for c in failed[:FAILED_SHOWN]:
             t.append("\n")
             t.append_text(self.failure(c))
@@ -1027,6 +1042,11 @@ class Renderer:
             t.append("\n")
             t.append_text(gutter(self.c, lead, Text(more, style="dim"), lead))
         return t
+
+    def toggle_group(self, g: Commands) -> None:
+        g.open = not g.open
+        if g.block is not None:
+            g.block.changed()
 
     def failure(self, c: dict[str, Any]) -> Text:
         """A failed command under its run's summary: the command, how it ended, and the end of its output, which is
@@ -1350,13 +1370,14 @@ class Interactive:
         out += shimmer(doing if doing.endswith("…") else doing + "…", now, p, r.theme)
         out.append(("class:dim", tail))
         tool, started = r.tool, r.phase_t0
-        if tool and tool[0] == "bash":
+        # a quick command would flash its row up and away again; only one still running after a moment gets it
+        # on the full screen no command is in sight until its run is clicked open; inline it is the only view
+        if tool and tool[0] == "bash" and self.logc is None and now - started >= COMMAND_ROW_AFTER_S:
             clock = " · " + tui.duration(now - started)
             first = (str(tool[1].get("command", "")).strip().splitlines() or [""])[0]
             out += [("class:rule", "\n" + PIPE + "  "), ("class:shell", "$ "),
                     ("", tui.fit(first, max(width - 8 - len(clock), 12))), ("class:dim", clock)]
-            # the tail of what it has written so far (ctrl+o shows all of it, above)
-            for line in [] if r.expanded and self.logc is not None else r.live_tail(TAIL_LINES):
+            for line in r.live_tail(TAIL_LINES):
                 out += [("class:rule", "\n" + PIPE + "    "),
                         ("class:dim", tui.fit(plain_line(line), max(width - 8, 12)))]
         return out + self.queue_lines(width)
@@ -1574,14 +1595,14 @@ class Interactive:
         while True:
             if self.prompt is not None:
                 self.prompt.end_when_idle(tui.UPDATE)
-            time.sleep(1)
+            time.sleep(WATCH_S)
 
     def reload_when_saved(self, source: Path) -> None:
         """Run from a checkout: a change saved to min's source goes on in this session as soon as the model is done
         and nothing is typed, as an update does."""
         seen = updates.stamp(source)
         while not self.updated:
-            time.sleep(1)
+            time.sleep(WATCH_S)
             now = updates.stamp(source)
             if now != seen and updates.imports():
                 self.updated = updates.SOURCE_CHANGED
@@ -1589,7 +1610,7 @@ class Interactive:
         while True:
             if self.prompt is not None:
                 self.prompt.end_when_idle(tui.UPDATE, idle=0.0)
-            time.sleep(0.5)
+            time.sleep(WATCH_S / 2)
 
     def go_on_in_update(self) -> None:
         """The new min, on this session. Should it fail to start, the shell is left as it was before min started."""
@@ -1618,13 +1639,16 @@ class Interactive:
                            f"min -c resumes it here (or --resume {self.dir.name})"])
 
     def follow_output(self) -> None:
-        """With ctrl+o open, the running command's whole output grows in the log as it comes."""
+        """A command still running after a moment is drawn as under way; with ctrl+o or the run clicked open, the
+        running command's whole output grows in the log as it comes."""
         while True:
             time.sleep(0.5)
             r = self.renderer
             g = r.group
-            if r.expanded and g is not None and g.block is not None and g.printed and r.tool_file \
-                    and g.calls and g.calls[-1]["result"] is None:
+            if g is None or g.block is None or not g.printed or not g.calls or g.calls[-1]["result"] is not None:
+                continue
+            slow = not g.active and time.time() - g.calls[-1].get("t0", 0.0) >= COMMAND_ROW_AFTER_S
+            if slow or ((r.expanded or g.open) and r.tool_file):
                 g.block.changed()
 
     def loop(self, patch_stdout: Any) -> int:

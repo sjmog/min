@@ -258,6 +258,9 @@ def test_the_activity_line_names_the_running_command_and_times_it(tmp_path, monk
     assert lines[0] == " ● Running…  1m 15s"                               # Esc takes from the queue first
     assert lines[1] == " │  $ pytest -q tests · 8s"                                   # which command, for how long
     assert lines[2] == PIPE_LINE + "↳ also look at the docs · queued · esc removes it"
+    app.renderer.phase_t0 = time.time() - 0.1                             # a quick command does not flash a row
+    assert "$ pytest" not in plain(app.activity())
+    app.renderer.phase_t0 = time.time() - 8
     app.renderer.tool = ("bash", {"command": "python3 " + "x" * 200})
     assert all(get_cwidth(line) <= 60 for line in plain(app.activity()).split("\n"))
     app.renderer.tool, app.renderer.title, app.queued = None, "Clarifying the task", []
@@ -634,7 +637,8 @@ def test_a_newer_min_goes_on_with_the_session_once_nothing_is_typed(tmp_path, mo
     installed = threading.Event()
     monkeypatch.setattr(updates, "installed_from", lambda: ("https://example.com/min", "v0.1.0", "0a1b2c3d4e"))
     monkeypatch.setattr(updates, "newer_than", lambda running: installed.wait() and "4f1c2e9a7b")
-    monkeypatch.setattr(tui, "IDLE_S", 1.0)
+    monkeypatch.setattr(tui, "IDLE_S", 0.4)
+    monkeypatch.setattr(ui, "WATCH_S", 0.05)
     went_on = []
     monkeypatch.setattr(os, "execv", lambda path, argv: went_on.append(argv))
     d = session.create(tmp_path, interactive=True)
@@ -642,10 +646,10 @@ def test_a_newer_min_goes_on_with_the_session_once_nothing_is_typed(tmp_path, mo
     drv.send("half a thought")
     wait_until(lambda: drv.app.prompt.buffer.text == "half a thought", what="the typing")
     installed.set()                                   # installed while something is typed: it waits
-    time.sleep(2.5)
+    time.sleep(0.8)
     assert not went_on and drv.app.prompt.app.is_running
     drv.send("\x15")                                   # Ctrl-U: the input is empty again
-    time.sleep(0.4)
+    time.sleep(0.15)
     assert not went_on                                 # a key was just pressed: it waits for IDLE_S without one
     wait_until(lambda: went_on, what="the newer min")
     drv.thread.join(20)
@@ -710,8 +714,9 @@ def test_a_checkout_reloads_once_its_source_is_saved_and_it_still_imports(tmp_pa
     prompt = SimpleNamespace(end_when_idle=lambda result, idle: ended.append((result, idle)))
     app = SimpleNamespace(updated=None, prompt=prompt)
     monkeypatch.setattr(updates, "imports", lambda: True)
+    monkeypatch.setattr(ui, "WATCH_S", 0.05)
     threading.Thread(target=ui.Interactive.reload_when_saved, args=(app, tmp_path), daemon=True).start()
-    time.sleep(1.5)
+    time.sleep(0.3)
     assert app.updated is None and not ended                            # nothing saved, nothing to do
     (tmp_path / "ui.py").write_text("x = 2\n")
     os.utime(tmp_path / "ui.py", (time.time() + 5, time.time() + 5))
@@ -727,3 +732,64 @@ def test_a_turn_ends_with_how_long_it_took_what_it_cost_and_how_full_the_context
     assert ui.receipt(agent, 12, 0.49) == "12s · ≈$0.04 · 37% context"
     agent.meta.update(cost_known=False, last_context_tokens=0)          # nothing known is left out
     assert ui.receipt(agent, 12, 0.49) == "12s"
+
+
+def test_a_click_on_a_run_of_commands_opens_it_and_another_folds_it():
+    from rich.console import Console
+    from min import ui
+    log = tui.ScreenLog()
+    console = Console(file=log, force_terminal=True, width=80, highlight=False)
+    logc = tui.LogConsole(console, log)
+    r = ui.Renderer(console, live=True, draw_spinner=False)
+    r.logc, r.live_blocks = logc, True
+    args = {"command": "echo hi"}
+    r.tool_start("bash", args)
+    r.tool_end("bash", args, "secret-output-line\n[exit 0, 0.1s]")
+    r.end_group()
+    plain = lambda: "\n".join(log.plain(n) for n in range(log._count()))   # noqa: E731
+    assert "▸" in plain() and "secret-output-line" not in plain()
+    line = next(n for n in range(log._count()) if "▸" in log.plain(n))
+    log.top = 0
+    log.press(line, 5)
+    log.release()
+    assert "▾" in plain() and "secret-output-line" in plain()
+    log.press(line, 5)
+    log.release()
+    assert "▸" in plain() and "secret-output-line" not in plain()
+
+
+def test_a_quick_command_flashes_neither_running_nor_an_under_way_summary(monkeypatch):
+    from rich.console import Console
+    log = tui.ScreenLog()
+    console = Console(file=log, force_terminal=True, width=80, highlight=False)
+    r = ui.Renderer(console, live=True, draw_spinner=False)
+    r.logc, r.live_blocks = tui.LogConsole(console, log), True
+    r.phase = "thinking"
+    r.tool_start("bash", {"command": "ls"})
+    shown = lambda: "\n".join(log.plain(n) for n in range(log._count()))   # noqa: E731
+    assert r.doing() == "Thinking" and "Listed 1 directory" in shown()        # just started: as it was, and done
+    later = time.time() + 1
+    monkeypatch.setattr(ui.time, "time", lambda: later)
+    r.group.block.changed()
+    assert r.doing() == "Running" and "Listing 1 directory…" in shown()       # still running: under way
+
+
+def test_the_full_screen_shows_no_command_until_its_run_is_clicked_open(tmp_path):
+    from rich.console import Console
+    app = ui.Interactive(session.create(tmp_path, interactive=True), tmp_path, pt_output=DummyOutput(),
+                         console=Console(file=io.StringIO(), width=60))
+    app.logc, app.busy, app.turn_t0 = object(), True, time.time() - 9
+    app.renderer.tool, app.renderer.phase_t0 = ("bash", {"command": "pytest -q"}), time.time() - 8
+    assert "pytest" not in plain(app.activity())
+    log = tui.ScreenLog()
+    console = Console(file=log, force_terminal=True, width=80, highlight=False)
+    r = ui.Renderer(console, live=True, draw_spinner=False)
+    r.logc, r.live_blocks = tui.LogConsole(console, log), True
+    args = {"command": "make broken"}
+    r.tool_start("bash", args)
+    r.tool_end("bash", args, "boom\n[exit 2, 0.1s]")
+    r.end_group()
+    shown = lambda: "\n".join(log.plain(n) for n in range(log._count()))   # noqa: E731
+    assert "1 failed" in shown() and "make broken" not in shown() and "boom" not in shown()
+    next(o for objs, _ in r.logc.blocks for o in objs if getattr(o, "toggle", None)).toggle()   # a click
+    assert "make broken" in shown() and "boom" in shown()
