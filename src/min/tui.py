@@ -1271,6 +1271,7 @@ class InputArea:
             Window(char="─", height=1, style=rule),
             ConditionalContainer(self.input_window, filter=~finding),
             ConditionalContainer(self.find_window, filter=finding),
+            Window(char="─", height=1, style=rule),
             ConditionalContainer(Window(FormattedTextControl(self._menu), dont_extend_height=True),
                                  filter=Condition(self.menu_visible)),
             ConditionalContainer(Window(FormattedTextControl(self._help), dont_extend_height=True),

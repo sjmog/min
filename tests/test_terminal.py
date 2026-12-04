@@ -288,10 +288,10 @@ def input_area(columns, busy=False, commands=None):
                          style=style.pt_style(DARK), input=create_pipe_input().__enter__(), output=Sized(columns))
 
 
-def test_the_input_has_a_rule_above_it_and_none_below():
+def test_the_input_has_a_rule_above_it_and_below_it():
     from prompt_toolkit.layout import Window
     rules = [c for c in input_area(120)._layout().children if isinstance(c, Window) and c.char == "─"]
-    assert len(rules) == 1
+    assert len(rules) == 2
 
 
 def test_an_empty_input_says_nothing_unless_a_model_must_be_chosen():
