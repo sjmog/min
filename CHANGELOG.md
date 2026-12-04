@@ -6,6 +6,11 @@ All notable changes to min (Freehand before 0.2.0) are recorded here. The format
 
 ## Unreleased
 
+### Fixed
+
+- Undo and rewind refuse to restore over a nested Git repository, whose files and history a checkpoint does not
+  hold, instead of deleting it; nothing is changed and the checkpoints are kept (upstream #89).
+
 ## [0.2.6] - 2026-12-04
 
 ### Changed

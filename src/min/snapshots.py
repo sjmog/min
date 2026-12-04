@@ -281,10 +281,45 @@ class Snapshots:
             self._save(entries[:at])
         return changes
 
+    def _check_restore(self, changes: list[tuple[str, str]]) -> None:
+        """Gitlinks save commit IDs, not the repositories that a directory replacement would erase."""
+        def check(directory: Path) -> None:
+            try:
+                (directory / ".git").lstat()
+            except (FileNotFoundError, NotADirectoryError):
+                return
+            path = directory.relative_to(self.workdir).as_posix()
+            raise SnapshotError(f"Cannot restore files: nested Git repository at {path}. "
+                                "The checkpoint does not contain its files or history. "
+                                "No files were changed; checkpoints were kept. "
+                                "Restore other files individually or use Git for this repository.")
+
+        def unreadable(error: OSError) -> None:
+            raise error
+
+        checked: set[Path] = set()
+        try:
+            for _, path in changes:
+                target = self.workdir / path
+                # Old file paths can now be inside a repository, even when that repository is not selected.
+                for parent in target.parents:
+                    if parent == self.workdir or parent in checked:
+                        break
+                    check(parent)
+                    checked.add(parent)
+                if target.is_dir() and not target.is_symlink():
+                    # Do not follow links: removing a link does not remove the repository it points to.
+                    for directory, _, _ in os.walk(target, onerror=unreadable, followlinks=False):
+                        check(Path(directory))
+        except OSError as exc:
+            raise SnapshotError(f"Cannot check restore paths: {exc}. "
+                                "No files were changed; checkpoints were kept.") from None
+
     def _restore(self, commit: str, changes: list[tuple[str, str]] | None = None) -> list[tuple[str, str]]:
         import shutil
         if changes is None:
             changes = self.changes_since(commit)
+        self._check_restore(changes)
         to_checkout: list[str] = []
         for status, path in changes:
             target = self.workdir / path
